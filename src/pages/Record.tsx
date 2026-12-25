@@ -1,8 +1,13 @@
 import { useRef, useState } from 'react'
+import { LEVELS } from '../data/levels'
 import { LESSONS } from '../data/grammar'
 import { unitById, WORDS } from '../data/words'
-import { accuracy, dayKey, emptyProgress, grammarDone, learnedCount, parseProgress, streak, type Progress } from '../lib/progress'
+import {
+  accuracy, dayKey, emptyProgress, grammarDone, learnedCount, parseProgress, setSettings, streak, type Progress, type Settings,
+} from '../lib/progress'
 import { getProgress, update, useProgress } from '../lib/store'
+import { useAccount } from '../lib/sync'
+import { SyncNote } from './Account'
 
 const WEEKS = 5
 
@@ -16,11 +21,19 @@ export function Record() {
   const p = useProgress()
   const now = new Date()
   const acc = accuracy(p)
-  const setting = (s: Partial<Progress['settings']>) => update((x) => ({ ...x, settings: { ...x.settings, ...s } }))
+  const { meta } = useAccount()
+  const setting = (s: Partial<Settings>) => update((x) => setSettings(x, s))
 
   return (
     <>
       <h1>내 기록</h1>
+      {meta ? (
+        <SyncNote />
+      ) : (
+        <p className="sync">
+          지금은 이 기기에만 저장돼요. <a href="#/account">로그인하고 모든 기기에서 이어 하기</a>
+        </p>
+      )}
       <dl className="stats">
         <div>
           <dt>익힌 단어</dt>
@@ -97,6 +110,16 @@ export function Record() {
       <h2>설정</h2>
       <div className="settings">
         <label>
+          난이도
+          <select value={p.settings.level} onChange={(e) => setting({ level: Number(e.target.value) })}>
+            {LEVELS.map((l) => (
+              <option key={l.n} value={l.n}>
+                레벨 {l.n} {l.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
           하루 목표
           <select value={p.settings.goal} onChange={(e) => setting({ goal: Number(e.target.value) })}>
             {[...new Set([10, 20, 30, 50, p.settings.goal])]
@@ -161,7 +184,7 @@ function Backup() {
     <>
       <h2>기록 백업</h2>
       <p className="sub">
-        기록은 지금 쓰는 기기의 브라우저에 저장돼요. 다른 기기로 옮기거나 브라우저 데이터를 지우기 전에는 백업 파일을 저장해 두세요.
+        로그인하면 기록이 계정에 자동으로 저장돼요. 파일로도 따로 보관하고 싶을 때 쓰세요. 로그인한 상태에서 기록을 지우면 계정의 기록도 지워져요.
       </p>
       <div className="backup">
         <button type="button" className="btn" onClick={save}>

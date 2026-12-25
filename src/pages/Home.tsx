@@ -1,11 +1,14 @@
+import { chooseLevel, LevelPicker } from '../components/LevelPicker'
 import { Bar, Ruled, Speaker } from '../components/ui'
-import { UNITS, WORDS } from '../data/words'
-import { dayKey, dueWords, LEARNED, learnedCount, streak, unitStats, wordState } from '../lib/progress'
+import { LEVELS, levelByNumber } from '../data/levels'
+import { dayKey, dueWords, LEARNED, levelStats, streak, unitStats, wordState } from '../lib/progress'
 import { useProgress } from '../lib/store'
 
 export function Home() {
   const p = useProgress()
-  const unit = UNITS.find((u) => unitStats(p, u).learned < u.words.length)
+  const level = levelByNumber(p.settings.level)
+  const stats = levelStats(p, level)
+  const unit = level.units.find((u) => unitStats(p, u).learned < u.words.length)
   const word = unit?.words.find((w) => wordState(p, w.en).level < LEARNED)
   const due = dueWords(p).length
   const today = p.days[dayKey(Date.now())] ?? 0
@@ -30,10 +33,18 @@ export function Home() {
         ) : (
           <>
             <Ruled>Well done!</Ruled>
-            <p className="hero-ko">단어 {WORDS.length}개를 모두 익혔어요. 복습으로 오래 기억해 보세요.</p>
-            <a className="btn primary" href="#/review">
-              복습하러 가기
-            </a>
+            <p className="hero-ko">
+              레벨 {level.n}의 단어 {stats.words}개를 모두 익혔어요.
+            </p>
+            {level.n < LEVELS.length ? (
+              <button type="button" className="btn primary" onClick={() => chooseLevel(level.n + 1)}>
+                레벨 {level.n + 1}로 올리기
+              </button>
+            ) : (
+              <a className="btn primary" href="#/review">
+                복습하러 가기
+              </a>
+            )}
           </>
         )}
       </section>
@@ -50,7 +61,7 @@ export function Home() {
           연속 <b>{days}</b>일
         </p>
         <p>
-          익힌 단어 <b>{learnedCount(p)}</b> / {WORDS.length}
+          익힌 단어 <b>{stats.learned}</b> / {stats.words}
         </p>
       </section>
 
@@ -60,9 +71,11 @@ export function Home() {
         </a>
       )}
 
-      <h2>단어 묶음</h2>
+      <LevelPicker />
+
+      <h2>레벨 {level.n} 단어 묶음</h2>
       <ol className="list">
-        {UNITS.map((u, i) => {
+        {level.units.map((u, i) => {
           const s = unitStats(p, u)
           return (
             <li key={u.id}>

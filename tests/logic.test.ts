@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
+import { LESSONS } from '../src/data/grammar'
+import { LEVELS } from '../src/data/levels'
 import { UNITS } from '../src/data/words'
 import { grade, hasHangul } from '../src/lib/grade'
 import {
-  answerGrammar, answerWord, dueWords, emptyProgress, missedWords, parseProgress, streak, unitStats, wordState,
+  answerGrammar, answerWord, dueWords, emptyProgress, mergeProgress, missedWords, parseProgress, setSettings,
+  streak, unitStats, wordState,
 } from '../src/lib/progress'
 import { choicesFor, scramble } from '../src/lib/quiz'
 
@@ -94,5 +97,41 @@ describe('quiz', () => {
       expect(s.join(' ')).not.toBe(w.ex)
       expect([...s].sort()).toEqual(w.ex.split(' ').sort())
     }
+  })
+})
+
+describe('levels', () => {
+  it('puts every unit and lesson in exactly one level', () => {
+    expect(LEVELS.flatMap((l) => l.units)).toEqual(UNITS)
+    expect(LEVELS.flatMap((l) => l.lessons)).toEqual(LESSONS)
+    expect(LEVELS.map((l) => l.n)).toEqual([1, 2, 3, 4])
+  })
+  it('falls back to level 1 for old saves and nonsense', () => {
+    const old = { ...emptyProgress(), settings: { goal: 30 } }
+    expect(parseProgress(old)!.settings).toMatchObject({ level: 1, goal: 30 })
+    expect(parseProgress({ ...old, settings: { level: 9 } })!.settings.level).toBe(1)
+  })
+})
+
+describe('merging two devices', () => {
+  const phone = answerGrammar(answerWord(answerWord(emptyProgress(), 'dog', true, 'spell', NOW), 'dog', true, 'spell', NOW), 'g01', 0, true, NOW)
+  const laptop = answerWord(answerWord(emptyProgress(), 'cat', true, 'spell', NOW), 'dog', true, 'choice', NOW + 5)
+
+  it('keeps study from both and prefers the copy with more answers', () => {
+    const m = mergeProgress(phone, laptop)
+    expect(m.words.cat.level).toBe(1)
+    expect(m.words.dog.level).toBe(2)
+    expect(m.grammar.g01).toEqual({ 0: true })
+    expect(m.days).toEqual({ '2026-01-10': 3 })
+  })
+  it('gives the same result in either order and when repeated', () => {
+    const m = mergeProgress(phone, laptop)
+    expect(mergeProgress(laptop, phone)).toEqual(m)
+    expect(mergeProgress(m, laptop)).toEqual(m)
+  })
+  it('uses the most recently changed settings', () => {
+    const a = setSettings(phone, { level: 3 }, NOW)
+    const b = setSettings(laptop, { level: 2 }, NOW + 1)
+    expect(mergeProgress(a, b).settings.level).toBe(2)
   })
 })

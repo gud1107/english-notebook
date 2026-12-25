@@ -85,7 +85,7 @@ b { font-weight: 700; }
   max-width: 54rem; margin: 0 auto; padding: 1rem 1.25rem;
 }
 .brand { font-weight: 800; font-size: 1.125rem; text-decoration: none; }
-.tabs { display: flex; gap: .25rem; }
+.tabs { display: flex; gap: .25rem; margin-left: auto; }
 .tabs a { text-decoration: none; padding: .5rem .875rem; border-radius: 8px; color: var(--soft); font-weight: 600; }
 .tabs a:hover { background: var(--wash); }
 .tabs a[aria-current] { color: var(--blue); background: var(--wash); }
@@ -164,6 +164,43 @@ b { font-weight: 700; }
 .level { font-size: .875rem; text-align: right; color: var(--soft); }
 .level.l3 { color: var(--green); font-weight: 650; }
 
+/* Difficulty */
+.level-picker { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 1.5rem; padding: .75rem; border: 1.5px solid var(--edge); border-radius: 12px; }
+.level-picker p { text-align: center; line-height: 1.4; }
+.level-picker b { display: block; font-size: 1.125rem; }
+.level-picker a { font-size: .9375rem; color: var(--blue); text-underline-offset: 3px; display: inline-block; padding: .25rem; }
+.level-picker button { width: 3rem; height: 3rem; flex: none; border: 0; border-radius: 50%; background: var(--wash); color: var(--blue); font-size: 1.5rem; font-weight: 700; line-height: 1; }
+.level-picker button:hover:not(:disabled) { background: var(--edge); }
+.level-picker button:disabled { opacity: .35; }
+.levels > li { border-top: 1px solid var(--edge); padding: 1.75rem 0; margin-top: 1.75rem; display: grid; gap: .75rem; }
+.levels > li + li { margin-top: 0; }
+.levels h2 { margin: 0; font-size: 1.375rem; display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .75rem; }
+.levels h2 .sub { font-weight: 400; }
+.levels h3 { font-size: 1rem; margin-top: .5rem; }
+.levels .points li { padding: .25rem 0 .25rem 1.125rem; }
+.level-sample { display: flex; align-items: center; gap: .875rem; }
+.level-sample span { display: block; }
+.level-sample [lang='en'] { font-size: 1.1875rem; line-height: 1.4; }
+.level-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1.5rem; }
+.level-foot > div { flex: 1; min-width: 12rem; }
+.level-foot .bar { margin-top: .375rem; }
+
+/* Account */
+.who { color: var(--blue); font-weight: 600; text-decoration: none; padding: .5rem; max-width: 10rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.who:hover { text-decoration: underline; text-underline-offset: 3px; }
+.account-form { display: grid; gap: 1rem; max-width: 24rem; }
+.account-form label { font-weight: 600; }
+.account-form label .sub { display: block; font-weight: 400; margin-top: .25rem; }
+.account-form input:not([type='checkbox']) { display: block; width: 100%; min-height: 3rem; margin-top: .375rem; padding: 0 .875rem; border: 1.5px solid var(--edge); border-radius: 10px; background: var(--paper); }
+.account-form input[hidden] { display: none; }
+.account-form .check { display: flex; align-items: center; gap: .5rem; font-weight: 400; }
+.account-form .check input { width: 1.25rem; height: 1.25rem; accent-color: var(--blue); }
+.account-form .hint { margin: 0; padding: .625rem .875rem; }
+.account-form [role='alert']:empty { display: none; }
+.sync { margin: .5rem 0 0; }
+.sync a { color: var(--blue); text-underline-offset: 3px; }
+.page > .btn + .sub { margin-top: .625rem; }
+
 /* Study screens */
 .study { min-height: 100dvh; display: flex; flex-direction: column; }
 .study-top { display: flex; align-items: center; gap: 1rem; padding: .75rem 1.25rem; width: 100%; max-width: 54rem; margin: 0 auto; }
@@ -175,7 +212,7 @@ b { font-weight: 700; }
 .ask { margin: 0 0 1.25rem; font-size: 1rem; color: var(--soft); font-weight: 600; display: flex; justify-content: space-between; }
 .timer { font-variant-numeric: tabular-nums; color: var(--ink); }
 .prompt { display: flex; align-items: center; justify-content: center; gap: 1rem; margin-bottom: 1.5rem; }
-.prompt .ruled { flex: 1; min-width: 0; }
+.prompt .ruled { flex: 1; min-width: 0; --size: clamp(2rem, 10.5vw, 2.75rem); }
 .prompt.column { flex-direction: column; align-items: flex-start; gap: .375rem; }
 .question > .prompt:has(.big) { flex-direction: column; }
 .meaning { font-size: 1.75rem; font-weight: 700; line-height: 1.4; margin-bottom: 1.5rem; text-align: center; }

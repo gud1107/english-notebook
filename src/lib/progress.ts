@@ -1,4 +1,5 @@
 import { LESSONS } from '../data/grammar'
+import type { Level } from '../data/levels'
 import { WORDS, type Unit } from '../data/words'
 
 export type Mode = 'card' | 'choice' | 'spell'
@@ -33,7 +34,17 @@ export interface Progress {
   match: Record<string, number>
   /** local date → number of answers */
   days: Record<string, number>
-  settings: { goal: number; pron: boolean; sound: boolean }
+  settings: Settings
+  /** When the settings were last changed, to pick the newer ones when merging devices. */
+  settingsAt: number
+}
+
+export interface Settings {
+  /** Difficulty chosen by the learner, 1 to 4. */
+  level: number
+  goal: number
+  pron: boolean
+  sound: boolean
 }
 
 export const LEARNED = 3
@@ -49,7 +60,8 @@ export const emptyProgress = (): Progress => ({
   tests: [],
   match: {},
   days: {},
-  settings: { goal: 20, pron: true, sound: true },
+  settings: { level: 1, goal: 20, pron: true, sound: true },
+  settingsAt: 0,
 })
 
 export const dayKey = (t: number) => {
@@ -137,6 +149,23 @@ export function lessonStats(p: Progress, id: string, total: number) {
   return { answered: vals.length, right: vals.filter(Boolean).length, total }
 }
 
+/** Words learned and lessons finished within one difficulty level. */
+export function levelStats(p: Progress, level: Level) {
+  const words = level.units.flatMap((u) => u.words)
+  return {
+    learned: words.filter((w) => wordState(p, w.en).level >= LEARNED).length,
+    words: words.length,
+    lessonsDone: level.lessons.filter((l) => lessonStats(p, l.id, l.questions.length).right === l.questions.length).length,
+    lessons: level.lessons.length,
+  }
+}
+
+export const setSettings = (p: Progress, s: Partial<Settings>, now = Date.now()): Progress => ({
+  ...p,
+  settings: { ...p.settings, ...s },
+  settingsAt: now,
+})
+
 export const dueWords = (p: Progress, now = Date.now()) =>
   WORDS.filter((w) => {
     const s = p.words[w.en]
@@ -196,9 +225,40 @@ export function parseProgress(raw: unknown): Progress | null {
     match: numbers(raw.match),
     days: numbers(raw.days),
     settings: {
+      level: num(s.level) && [1, 2, 3, 4].includes(s.level) ? s.level : base.settings.level,
       goal: num(s.goal) && s.goal > 0 ? s.goal : base.settings.goal,
       pron: typeof s.pron === 'boolean' ? s.pron : base.settings.pron,
       sound: typeof s.sound === 'boolean' ? s.sound : base.settings.sound,
     },
+    settingsAt: num(raw.settingsAt) ? raw.settingsAt : 0,
+  }
+}
+
+export const isEmpty = (p: Progress) => Object.keys(p.days).length === 0 && Object.keys(p.words).length === 0
+
+function mergeBy<T>(a: Record<string, T>, b: Record<string, T>, pickOne: (x: T, y: T) => T): Record<string, T> {
+  const out = { ...a }
+  for (const [k, v] of Object.entries(b)) out[k] = k in out ? pickOne(out[k], v) : v
+  return out
+}
+
+/**
+ * Combine two copies that were both changed since they last matched.
+ * For each item the copy with more answers wins, because it contains more study.
+ */
+export function mergeProgress(a: Progress, b: Progress): Progress {
+  const total = (x: { ok: number; no: number }) => x.ok + x.no
+  const tests = new Map([...a.tests, ...b.tests].map((t) => [`${t.unit}@${t.at}`, t]))
+  const newer = a.settingsAt >= b.settingsAt ? a : b
+  return {
+    v: 1,
+    words: mergeBy(a.words, b.words, (x, y) => (total(x) === total(y) ? (x.last >= y.last ? x : y) : total(x) > total(y) ? x : y)),
+    sentences: mergeBy(a.sentences, b.sentences, (x, y) => (total(x) >= total(y) ? x : y)),
+    grammar: mergeBy(a.grammar, b.grammar, (x, y) => mergeBy(x, y, (m, n) => m || n)),
+    tests: [...tests.values()].sort((x, y) => x.at - y.at).slice(-100),
+    match: mergeBy(a.match, b.match, Math.min),
+    days: mergeBy(a.days, b.days, Math.max),
+    settings: newer.settings,
+    settingsAt: newer.settingsAt,
   }
 }

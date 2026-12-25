@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react'
+import { LevelPicker } from '../components/LevelPicker'
 import { Choice } from '../components/Choice'
 import { SpellInput } from '../components/SpellInput'
 import { Bar, NextButton, Speaker, StudyShell } from '../components/ui'
+import { levelByNumber } from '../data/levels'
 import { fillBlank, LESSONS, type GrammarQ, type Lesson } from '../data/grammar'
 import { answerGrammar, lessonStats } from '../lib/progress'
 import { shuffle } from '../lib/quiz'
@@ -14,8 +16,9 @@ export function GrammarList() {
     <>
       <h1>문법</h1>
       <p className="lead">짧은 설명을 읽고 8문제씩 풀어요. 위에서부터 차례로 하면 돼요.</p>
+      <LevelPicker />
       <ol className="list">
-        {LESSONS.map((l, i) => {
+        {levelByNumber(p.settings.level).lessons.map((l, i) => {
           const s = lessonStats(p, l.id, l.questions.length)
           return (
             <li key={l.id}>

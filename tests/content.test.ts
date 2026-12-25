@@ -26,6 +26,7 @@ const FALSE_ALARMS = new Set([
   'I was sick yesterday.',
   'I was tired yesterday.',
   'The children were happy yesterday.',
+  'She has many books.',
 ])
 
 const sentences = [
@@ -38,8 +39,8 @@ const sentences = [
 ]
 
 describe('words', () => {
-  it('has 20 units of 10 words with unique ids', () => {
-    expect(UNITS).toHaveLength(20)
+  it('has 40 units of 10 words with unique ids', () => {
+    expect(UNITS).toHaveLength(40)
     for (const u of UNITS) expect(u.words, u.id).toHaveLength(10)
     expect(new Set(UNITS.map((u) => u.id)).size).toBe(UNITS.length)
     expect(new Set(WORDS.map((w) => w.en.toLowerCase())).size).toBe(WORDS.length)

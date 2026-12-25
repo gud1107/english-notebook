@@ -43,8 +43,22 @@ function sync() {
   }
 }
 
+/** Called after the learner changed something here (not when a synced copy arrives). */
+let onChange = () => {}
+export const setChangeListener = (fn: () => void) => {
+  onChange = fn
+}
+
 /** Every answer goes through here and is written to disk immediately. */
 export function update(fn: (p: Progress) => Progress) {
+  write(fn)
+  onChange()
+}
+
+/** Put a copy from the server in place without marking it as a local change. */
+export const replaceProgress = (p: Progress) => write(() => p)
+
+function write(fn: (p: Progress) => Progress) {
   // After a failed write memory is ahead of disk, so do not go back to the old copy.
   if (!saveFailed) sync()
   current = fn(current)
@@ -57,6 +71,12 @@ export function update(fn: (p: Progress) => Progress) {
     saveFailed = true
   }
   emit()
+}
+
+/** Newest saved copy, including answers from other tabs. */
+export function freshProgress(): Progress {
+  if (!saveFailed) sync()
+  return current
 }
 
 export const getProgress = () => current
