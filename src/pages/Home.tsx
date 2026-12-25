@@ -1,14 +1,23 @@
 import { chooseLevel, LevelPicker } from '../components/LevelPicker'
 import { Bar, Ruled, Speaker } from '../components/ui'
+import { UnitList } from '../components/UnitList'
 import { LEVELS, levelByNumber } from '../data/levels'
+import { purposeUnits, validPurposes } from '../data/purposes'
+import type { Unit } from '../data/words'
 import { dayKey, dueWords, LEARNED, levelStats, streak, unitStats, wordState } from '../lib/progress'
 import { useProgress } from '../lib/store'
+
+/** Purposes can cover many units. Home shows the next few. */
+const NEXT_UNITS = 5
 
 export function Home() {
   const p = useProgress()
   const level = levelByNumber(p.settings.level)
   const stats = levelStats(p, level)
-  const unit = level.units.find((u) => unitStats(p, u).learned < u.words.length)
+  const open = (u: Unit) => unitStats(p, u).learned < u.words.length
+  const purposes = validPurposes(p.settings.purposes)
+  const nextUnits = purposeUnits(p.settings.purposes, level.n).filter(open)
+  const unit = nextUnits[0] ?? level.units.find(open)
   const word = unit?.words.find((w) => wordState(p, w.en).level < LEARNED)
   const due = dueWords(p).length
   const today = p.days[dayKey(Date.now())] ?? 0
@@ -72,30 +81,27 @@ export function Home() {
       )}
 
       <LevelPicker />
+      <a className="purpose-link" href="#/purposes">
+        <span>
+          공부 목적 <b>{purposes.length ? purposes.map((x) => x.name).join(', ') : '아직 고르지 않았어요'}</b>
+        </span>
+        <span className="go">{purposes.length ? '바꾸기' : '고르기'}</span>
+      </a>
+
+      {purposes.length > 0 && (
+        <>
+          <h2>내 목적에 맞는 단어 묶음</h2>
+          {nextUnits.length > 0 ? <UnitList units={nextUnits.slice(0, NEXT_UNITS)} showLevel /> : <p>고른 목적의 단어를 모두 익혔어요.</p>}
+          {nextUnits.length > NEXT_UNITS && (
+            <a className="more" href="#/purposes">
+              목적별 단어 모두 보기
+            </a>
+          )}
+        </>
+      )}
 
       <h2>레벨 {level.n} 단어 묶음</h2>
-      <ol className="list">
-        {level.units.map((u, i) => {
-          const s = unitStats(p, u)
-          return (
-            <li key={u.id}>
-              <a href={`#/unit/${u.id}`}>
-                <span className="no">{i + 1}</span>
-                <span className="name">
-                  {u.title}
-                  <span className="sub" lang="en">
-                    {u.words.slice(0, 4).map((w) => w.en).join(', ')}
-                  </span>
-                </span>
-                <span className="state">
-                  {s.learned === s.total ? <span className="good">완료</span> : `${s.learned} / ${s.total}`}
-                  <Bar value={s.pct} label={`${u.title} 진도`} />
-                </span>
-              </a>
-            </li>
-          )
-        })}
-      </ol>
+      <UnitList units={level.units} />
     </>
   )
 }

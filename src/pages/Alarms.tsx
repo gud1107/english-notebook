@@ -142,7 +142,7 @@ function SignedInAlarms() {
           <p className="next-ring">{next ? <>다음 알림은 <b>{next}</b>이에요.</> : '켜 둔 알림이 없어요.'}</p>
 
           <h2>매일 루틴</h2>
-          <p className="sub">하루 한 번 10문제를 묶어서 풀어요. 틀린 단어와 복습할 단어가 먼저 나와요.</p>
+          <p className="sub">하루 한 번 10문제를 묶어서 풀어요. 틀린 단어와 복습할 단어가 먼저, <a href="#/purposes">고른 목적</a>의 단어가 더 자주 나와요.</p>
           {routine ? (
             <ul className="alarms">
               <AlarmRow alarm={routine} busy={busy} onEdit={setEditing} onToggle={toggle} />

@@ -1,5 +1,6 @@
 import { LESSONS } from '../data/grammar'
 import type { Level } from '../data/levels'
+import { validPurposes } from '../data/purposes'
 import { WORDS, type Unit } from '../data/words'
 import { LEARNED } from './pick'
 
@@ -43,6 +44,8 @@ export interface Progress {
 export interface Settings {
   /** Difficulty chosen by the learner, 1 to 4. */
   level: number
+  /** Chosen study purposes (ids), whose words come up more often. */
+  purposes: string[]
   goal: number
   pron: boolean
   sound: boolean
@@ -61,7 +64,7 @@ export const emptyProgress = (): Progress => ({
   tests: [],
   match: {},
   days: {},
-  settings: { level: 1, goal: 20, pron: true, sound: true },
+  settings: { level: 1, purposes: [], goal: 20, pron: true, sound: true },
   settingsAt: 0,
 })
 
@@ -227,6 +230,7 @@ export function parseProgress(raw: unknown): Progress | null {
     days: numbers(raw.days),
     settings: {
       level: num(s.level) && [1, 2, 3, 4].includes(s.level) ? s.level : base.settings.level,
+      purposes: validPurposes(s.purposes).map((x) => x.id),
       goal: num(s.goal) && s.goal > 0 ? s.goal : base.settings.goal,
       pron: typeof s.pron === 'boolean' ? s.pron : base.settings.pron,
       sound: typeof s.sound === 'boolean' ? s.sound : base.settings.sound,

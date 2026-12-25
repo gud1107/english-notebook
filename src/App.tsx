@@ -11,6 +11,7 @@ import { Home } from './pages/Home'
 import { Learn } from './pages/Learn'
 import { LevelCheck, Levels } from './pages/Levels'
 import { Match } from './pages/Match'
+import { Purposes } from './pages/Purposes'
 import { NotifiedQuiz, Routine } from './pages/Quiz'
 import { Record } from './pages/Record'
 import { Review, ReviewSession } from './pages/Review'
@@ -61,6 +62,7 @@ function tabScreen([page, id]: string[]) {
   if (page === 'review') return <Review />
   if (page === 'record') return <Record />
   if (page === 'levels') return <Levels />
+  if (page === 'purposes') return <Purposes />
   if (page === 'alarms') return <Alarms />
   if (page === 'account') return <Account />
   return <Home />
@@ -85,7 +87,7 @@ export function App() {
       </>
     )
 
-  const tab = route[0] === 'unit' || route[0] === 'levels' ? '' : (route[0] ?? '')
+  const tab = ['unit', 'levels', 'purposes'].includes(route[0]) ? '' : (route[0] ?? '')
   return (
     <>
       {warning}

@@ -1,4 +1,5 @@
 // Plain JavaScript because the notification server reads this file as well.
+import { PURPOSE_ROWS } from './purposeWords.js'
 
 /**
  * @typedef {object} Word
@@ -9,19 +10,21 @@
  * @property {string} exKo
  * @property {string[]} [alt] Other correct spellings (e.g. British English).
  */
-/** @typedef {{ id: string, title: string, words: Word[] }} Unit */
+/** @typedef {{ id: string, title: string, level: number, words: Word[] }} Unit */
 /** @typedef {[en: string, ko: string, pron: string, ex: string, exKo: string, alt?: string[]]} Row */
 
-/** @type {(id: string, title: string, rows: Row[]) => Unit} */
-const unit = (id, title, rows) => ({
+/** @type {(id: string, title: string, level: number, rows: Row[]) => Unit} */
+const unit = (id, title, level, rows) => ({
   id,
   title,
+  level,
   words: rows.map(([en, ko, pron, ex, exKo, alt]) => ({ en, ko, pron, ex, exKo, alt })),
 })
 
-/** @type {Unit[]} */
-export const UNITS = [
-  unit('u01', '인사와 첫마디', [
+/** The general course: ten units for each difficulty level.
+ * @type {Unit[]} */
+export const CORE_UNITS = [
+  unit('u01', '인사와 첫마디', 1, [
     ['hello', '안녕하세요', '헬로우', 'Hello, my name is Mina.', '안녕하세요, 제 이름은 미나예요.'],
     ['goodbye', '안녕히 가세요 (작별 인사)', '굿바이', 'It is time to say goodbye.', '작별 인사를 할 시간이에요.'],
     ['yes', '네', '예스', 'Yes, I am a student.', '네, 저는 학생이에요.'],
@@ -33,7 +36,7 @@ export const UNITS = [
     ['friend', '친구', '프렌드', 'She is my best friend.', '그녀는 저의 가장 친한 친구예요.'],
     ['welcome', '환영합니다', '웰컴', 'Welcome to my house.', '우리 집에 온 걸 환영해요.'],
   ]),
-  unit('u02', '사람과 가족', [
+  unit('u02', '사람과 가족', 1, [
     ['mother', '어머니', '마더', 'My mother is a teacher.', '저희 어머니는 선생님이에요.'],
     ['father', '아버지', '파더', 'My father works at a bank.', '저희 아버지는 은행에서 일해요.'],
     ['brother', '남자 형제 (형, 오빠, 남동생)', '브라더', 'My brother is very tall.', '제 남동생은 키가 아주 커요.'],
@@ -45,7 +48,7 @@ export const UNITS = [
     ['child', '아이', '차일드', 'The child likes ice cream.', '그 아이는 아이스크림을 좋아해요.'],
     ['people', '사람들', '피플', 'Many people live in Seoul.', '많은 사람들이 서울에 살아요.'],
   ]),
-  unit('u03', '숫자 1부터 10까지', [
+  unit('u03', '숫자 1부터 10까지', 1, [
     ['one', '1, 하나', '원', 'I have one question.', '질문이 하나 있어요.'],
     ['two', '2, 둘', '투', 'I have two cats.', '저는 고양이가 두 마리 있어요.'],
     ['three', '3, 셋', '쓰리', 'She has three children.', '그녀는 아이가 셋 있어요.'],
@@ -57,7 +60,7 @@ export const UNITS = [
     ['nine', '9, 아홉', '나인', 'My son is nine years old.', '제 아들은 아홉 살이에요.'],
     ['ten', '10, 열', '텐', 'I have ten fingers.', '저는 손가락이 열 개예요.'],
   ]),
-  unit('u04', '시간과 날짜', [
+  unit('u04', '시간과 날짜', 1, [
     ['today', '오늘', '투데이', 'Today is my birthday.', '오늘은 제 생일이에요.'],
     ['tomorrow', '내일', '투모로우', 'See you tomorrow morning.', '내일 아침에 봐요.'],
     ['yesterday', '어제', '예스터데이', 'I was busy yesterday.', '저는 어제 바빴어요.'],
@@ -69,7 +72,7 @@ export const UNITS = [
     ['month', '달, 개월', '먼쓰', 'My birthday is next month.', '제 생일은 다음 달이에요.'],
     ['year', '해, 년', '이어', 'I will go to Canada next year.', '저는 내년에 캐나다에 갈 거예요.'],
   ]),
-  unit('u05', '요일과 쉬는 날', [
+  unit('u05', '요일과 쉬는 날', 1, [
     ['Monday', '월요일', '먼데이', 'I go to work on Monday.', '저는 월요일에 출근해요.'],
     ['Tuesday', '화요일', '튜즈데이', 'We have a meeting on Tuesday.', '우리는 화요일에 회의가 있어요.'],
     ['Wednesday', '수요일', '웬즈데이', 'I play soccer on Wednesday.', '저는 수요일에 축구를 해요.'],
@@ -81,7 +84,7 @@ export const UNITS = [
     ['birthday', '생일', '벌쓰데이', 'When is your birthday?', '생일이 언제예요?'],
     ['holiday', '휴일, 공휴일', '할러데이', 'Tomorrow is a holiday.', '내일은 휴일이에요.'],
   ]),
-  unit('u06', '음식과 음료', [
+  unit('u06', '음식과 음료', 1, [
     ['water', '물', '워터', 'I drink water every morning.', '저는 매일 아침 물을 마셔요.'],
     ['bread', '빵', '브레드', 'I eat bread for breakfast.', '저는 아침으로 빵을 먹어요.'],
     ['rice', '쌀, 밥', '라이스', 'We eat rice every day.', '우리는 매일 밥을 먹어요.'],
@@ -93,7 +96,7 @@ export const UNITS = [
     ['fruit', '과일', '프루트', 'Fruit is good for you.', '과일은 몸에 좋아요.'],
     ['vegetable', '채소', '베지터블', 'A carrot is a vegetable.', '당근은 채소예요.'],
   ]),
-  unit('u07', '우리 집', [
+  unit('u07', '우리 집', 1, [
     ['house', '집', '하우스', 'We live in a small house.', '우리는 작은 집에 살아요.'],
     ['room', '방', '룸', 'My room is on the second floor.', '제 방은 2층에 있어요.'],
     ['door', '문', '도어', 'Please close the door.', '문을 닫아 주세요.'],
@@ -105,7 +108,7 @@ export const UNITS = [
     ['bathroom', '화장실, 욕실', '배쓰룸', 'Where is the bathroom?', '화장실이 어디예요?'],
     ['key', '열쇠', '키', 'I lost my house key.', '저는 집 열쇠를 잃어버렸어요.'],
   ]),
-  unit('u08', '매일 쓰는 물건', [
+  unit('u08', '매일 쓰는 물건', 1, [
     ['book', '책', '북', 'I read a book every night.', '저는 매일 밤 책을 읽어요.'],
     ['phone', '전화기', '폰', 'My phone is on the desk.', '제 전화기는 책상 위에 있어요.'],
     ['bag', '가방', '백', 'Her bag is very heavy.', '그녀의 가방은 아주 무거워요.'],
@@ -117,7 +120,7 @@ export const UNITS = [
     ['umbrella', '우산', '엄브렐러', 'Take an umbrella with you.', '우산을 가져가세요.'],
     ['picture', '사진, 그림', '픽처', 'Look at this picture.', '이 사진을 보세요.'],
   ]),
-  unit('u09', '기본 동사 1', [
+  unit('u09', '기본 동사 1', 1, [
     ['go', '가다', '고우', 'I go to school by bus.', '저는 버스로 학교에 가요.'],
     ['come', '오다', '컴', 'Please come to my party.', '제 파티에 와 주세요.'],
     ['eat', '먹다', '잇', 'We eat dinner at seven.', '우리는 7시에 저녁을 먹어요.'],
@@ -129,7 +132,7 @@ export const UNITS = [
     ['make', '만들다', '메이크', 'I make breakfast every morning.', '저는 매일 아침 식사를 만들어요.'],
     ['know', '알다', '노우', 'I know her name.', '저는 그녀의 이름을 알아요.'],
   ]),
-  unit('u10', '기본 동사 2', [
+  unit('u10', '기본 동사 2', 1, [
     ['see', '보다, 보이다', '씨', 'I see a bird in the tree.', '나무에 새가 한 마리 보여요.'],
     ['look', '쳐다보다', '룩', 'Please look at the board.', '칠판을 봐 주세요.'],
     ['listen', '귀 기울여 듣다', '리슨', 'I listen to music every day.', '저는 매일 음악을 들어요.'],
@@ -141,7 +144,7 @@ export const UNITS = [
     ['take', '(교통수단을) 타다, 가져가다', '테이크', 'I take the bus to work.', '저는 버스를 타고 출근해요.'],
     ['work', '일하다', '워크', 'They work at a hospital.', '그들은 병원에서 일해요.'],
   ]),
-  unit('u11', '기본 동사 3', [
+  unit('u11', '기본 동사 3', 2, [
     ['live', '살다', '리브', 'I live in Seoul.', '저는 서울에 살아요.'],
     ['love', '사랑하다', '러브', 'I love my job.', '저는 제 일을 사랑해요.'],
     ['help', '돕다', '헬프', 'Can you help me?', '저를 도와줄 수 있어요?'],
@@ -153,7 +156,7 @@ export const UNITS = [
     ['finish', '끝내다', '피니쉬', 'I finish work at six.', '저는 6시에 일을 끝내요.'],
     ['wait', '기다리다', '웨잇', 'Please wait for me here.', '여기서 저를 기다려 주세요.'],
   ]),
-  unit('u12', '형용사 1: 크기와 상태', [
+  unit('u12', '형용사 1: 크기와 상태', 2, [
     ['big', '큰', '빅', 'They have a big dog.', '그들은 큰 개를 키워요.'],
     ['small', '작은', '스몰', 'I live in a small town.', '저는 작은 마을에 살아요.'],
     ['good', '좋은', '굿', 'This is a good idea.', '이건 좋은 생각이에요.'],
@@ -165,7 +168,7 @@ export const UNITS = [
     ['long', '긴', '롱', 'She has long hair.', '그녀는 머리가 길어요.'],
     ['short', '짧은', '쇼트', 'This movie is very short.', '이 영화는 아주 짧아요.'],
   ]),
-  unit('u13', '형용사 2: 기분과 느낌', [
+  unit('u13', '형용사 2: 기분과 느낌', 2, [
     ['happy', '행복한, 기쁜', '해피', 'I am happy to see you.', '만나서 기뻐요.'],
     ['sad', '슬픈', '쌔드', 'This is a sad story.', '이것은 슬픈 이야기예요.'],
     ['tired', '피곤한', '타이어드', 'I am very tired today.', '저는 오늘 아주 피곤해요.'],
@@ -177,7 +180,7 @@ export const UNITS = [
     ['expensive', '비싼', '익스펜시브', 'This bag is too expensive.', '이 가방은 너무 비싸요.'],
     ['cheap', '(값이) 싼', '칩', 'The food here is cheap.', '이곳 음식은 싸요.'],
   ]),
-  unit('u14', '색깔', [
+  unit('u14', '색깔', 2, [
     ['red', '빨간색', '레드', 'I like red apples.', '저는 빨간 사과를 좋아해요.'],
     ['blue', '파란색', '블루', 'The sky is blue.', '하늘이 파래요.'],
     ['green', '초록색', '그린', 'The leaves are green.', '나뭇잎이 초록색이에요.'],
@@ -189,7 +192,7 @@ export const UNITS = [
     ['gray', '회색', '그레이', 'The clouds are gray.', '구름이 회색이에요.', ['grey']],
     ['color', '색, 색깔', '컬러', 'What is your favorite color?', '가장 좋아하는 색이 뭐예요?', ['colour']],
   ]),
-  unit('u15', '우리 동네 장소', [
+  unit('u15', '우리 동네 장소', 2, [
     ['school', '학교', '스쿨', 'My school is near my house.', '우리 학교는 집에서 가까워요.'],
     ['hospital', '병원', '하스피털', 'She works at a hospital.', '그녀는 병원에서 일해요.'],
     ['bank', '은행', '뱅크', 'The bank opens at nine.', '은행은 9시에 열어요.'],
@@ -201,7 +204,7 @@ export const UNITS = [
     ['library', '도서관', '라이브러리', 'The library is very quiet.', '도서관은 아주 조용해요.'],
     ['office', '사무실', '오피스', 'My office is near the station.', '제 사무실은 역 근처에 있어요.'],
   ]),
-  unit('u16', '교통과 여행', [
+  unit('u16', '교통과 여행', 2, [
     ['bus', '버스', '버스', 'The bus is late today.', '오늘 버스가 늦네요.'],
     ['train', '기차', '트레인', 'The train leaves at noon.', '기차는 정오에 떠나요.'],
     ['taxi', '택시', '택시', 'We took a taxi home.', '우리는 택시를 타고 집에 갔어요.'],
@@ -213,7 +216,7 @@ export const UNITS = [
     ['hotel', '호텔', '호텔', 'We stayed at a nice hotel.', '우리는 좋은 호텔에 묵었어요.'],
     ['passport', '여권', '패스포트', 'Can I see your passport?', '여권 좀 볼 수 있을까요?'],
   ]),
-  unit('u17', '날씨와 자연', [
+  unit('u17', '날씨와 자연', 2, [
     ['weather', '날씨', '웨더', 'The weather is nice today.', '오늘 날씨가 좋아요.'],
     ['sun', '해, 태양', '썬', 'The sun is very bright.', '해가 아주 밝아요.'],
     ['rain', '비', '레인', 'I do not like the rain.', '저는 비를 좋아하지 않아요.'],
@@ -225,7 +228,7 @@ export const UNITS = [
     ['mountain', '산', '마운틴', 'We climbed the mountain yesterday.', '우리는 어제 그 산에 올랐어요.'],
     ['sea', '바다', '씨', 'I can see the sea from here.', '여기서 바다가 보여요.'],
   ]),
-  unit('u18', '몸과 건강', [
+  unit('u18', '몸과 건강', 2, [
     ['head', '머리', '헤드', 'My head hurts a lot.', '머리가 많이 아파요.'],
     ['eye', '눈 (보는)', '아이', 'There is something in my eye.', '눈에 뭐가 들어갔어요.'],
     ['ear', '귀', '이어', 'My left ear hurts.', '왼쪽 귀가 아파요.'],
@@ -237,7 +240,7 @@ export const UNITS = [
     ['medicine', '약', '메디슨', 'Take this medicine after meals.', '이 약을 식후에 드세요.'],
     ['doctor', '의사', '닥터', 'You should see a doctor.', '의사에게 가 보는 게 좋겠어요.'],
   ]),
-  unit('u19', '동물', [
+  unit('u19', '동물', 2, [
     ['dog', '개', '도그', 'I walk my dog every evening.', '저는 매일 저녁 개를 산책시켜요.'],
     ['cat', '고양이', '캣', 'My cat sleeps all day.', '제 고양이는 하루 종일 자요.'],
     ['bird', '새', '버드', 'The bird is singing.', '새가 노래하고 있어요.'],
@@ -249,7 +252,7 @@ export const UNITS = [
     ['lion', '사자', '라이언', 'The lion is a strong animal.', '사자는 힘센 동물이에요.'],
     ['elephant', '코끼리', '엘리펀트', 'An elephant is a very big animal.', '코끼리는 아주 큰 동물이에요.'],
   ]),
-  unit('u20', '질문과 위치', [
+  unit('u20', '질문과 위치', 2, [
     ['who', '누구', '후', 'Who is that man?', '저 남자는 누구예요?'],
     ['what', '무엇', '왓', 'What is your phone number?', '전화번호가 뭐예요?'],
     ['when', '언제', '웬', 'When is the next train?', '다음 기차는 언제예요?'],
@@ -261,7 +264,7 @@ export const UNITS = [
     ['inside', '안에', '인싸이드', 'It is warm inside the house.', '집 안은 따뜻해요.'],
     ['outside', '밖에', '아웃싸이드', 'The children are playing outside.', '아이들이 밖에서 놀고 있어요.'],
   ]),
-  unit('u21', '하루 일과', [
+  unit('u21', '하루 일과', 3, [
     ['breakfast', '아침 식사', '브렉퍼스트', 'I had toast for breakfast.', '저는 아침으로 토스트를 먹었어요.'],
     ['lunch', '점심 식사', '런치', "Let's have lunch together.", '같이 점심 먹어요.'],
     ['dinner', '저녁 식사', '디너', 'My husband cooked dinner tonight.', '오늘 저녁은 남편이 요리했어요.'],
@@ -273,7 +276,7 @@ export const UNITS = [
     ['homework', '숙제', '홈워크', 'She is doing her homework.', '그녀는 숙제를 하고 있어요.'],
     ['early', '일찍', '얼리', 'He goes to bed early.', '그는 일찍 자요.'],
   ]),
-  unit('u22', '쇼핑과 돈', [
+  unit('u22', '쇼핑과 돈', 3, [
     ['price', '가격', '프라이스', 'The price is too high.', '가격이 너무 비싸요.'],
     ['pay', '지불하다', '페이', 'Can I pay by card?', '카드로 계산할 수 있나요?'],
     ['sell', '팔다', '쎌', 'They sell fresh vegetables here.', '여기서는 신선한 채소를 팔아요.'],
@@ -285,7 +288,7 @@ export const UNITS = [
     ['spend', '(돈이나 시간을) 쓰다', '스펜드', 'I spend too much money.', '저는 돈을 너무 많이 써요.'],
     ['choose', '고르다', '추즈', 'It is hard to choose one.', '하나를 고르기가 어려워요.'],
   ]),
-  unit('u23', '감정과 성격', [
+  unit('u23', '감정과 성격', 3, [
     ['angry', '화난', '앵그리', 'Why is she so angry?', '그녀는 왜 그렇게 화가 났어요?'],
     ['excited', '신난, 들뜬', '익싸이티드', 'The children are very excited.', '아이들이 아주 신났어요.'],
     ['worried', '걱정하는', '워리드', 'I am worried about the test.', '저는 시험이 걱정돼요.'],
@@ -297,7 +300,7 @@ export const UNITS = [
     ['quiet', '조용한', '콰이엇', 'Please be quiet in the library.', '도서관에서는 조용히 해 주세요.'],
     ['funny', '웃긴, 재미있는', '퍼니', 'My uncle tells funny stories.', '제 삼촌은 재미있는 이야기를 해 줘요.'],
   ]),
-  unit('u24', '아플 때', [
+  unit('u24', '아플 때', 3, [
     ['sick', '아픈', '씩', 'She stayed home because she was sick.', '그녀는 아파서 집에 있었어요.'],
     ['pain', '통증', '페인', 'I have a pain in my back.', '저는 허리에 통증이 있어요.'],
     ['fever', '열 (체온)', '피버', 'The baby has a high fever.', '아기가 열이 높아요.'],
@@ -309,7 +312,7 @@ export const UNITS = [
     ['weak', '약한', '위크', 'I still feel a little weak.', '저는 아직 기운이 조금 없어요.'],
     ['accident', '사고', '액씨던트', 'He had a car accident.', '그는 자동차 사고를 당했어요.'],
   ]),
-  unit('u25', '집안일과 요리', [
+  unit('u25', '집안일과 요리', 3, [
     ['cook', '요리하다', '쿡', 'I cook dinner for my family.', '저는 가족을 위해 저녁을 요리해요.'],
     ['clean', '청소하다', '클린', 'We clean the house every Sunday.', '우리는 일요일마다 집을 청소해요.'],
     ['wash', '씻다', '워시', 'Wash your hands before dinner.', '저녁 먹기 전에 손을 씻으세요.'],
@@ -321,7 +324,7 @@ export const UNITS = [
     ['trash', '쓰레기', '트래시', 'Please take out the trash.', '쓰레기를 내다 버려 주세요.'],
     ['fridge', '냉장고', '프리지', 'There is some juice in the fridge.', '냉장고에 주스가 좀 있어요.'],
   ]),
-  unit('u26', '길 찾기와 이동', [
+  unit('u26', '길 찾기와 이동', 3, [
     ['turn', '돌다, 방향을 바꾸다', '턴', 'Turn left at the corner.', '모퉁이에서 왼쪽으로 도세요.'],
     ['straight', '곧장, 똑바로', '스트레이트', 'Go straight for two blocks.', '두 블록을 곧장 가세요.'],
     ['corner', '모퉁이', '코너', 'The bakery is on the corner.', '빵집은 모퉁이에 있어요.'],
@@ -333,7 +336,7 @@ export const UNITS = [
     ['seat', '좌석', '씨트', 'Is this seat taken?', '이 자리에 누가 있나요?'],
     ['luggage', '짐, 수하물', '러기지', 'My luggage is too heavy.', '제 짐은 너무 무거워요.'],
   ]),
-  unit('u27', '배우고 기억하기', [
+  unit('u27', '배우고 기억하기', 3, [
     ['learn', '배우다', '런', 'I want to learn Spanish.', '저는 스페인어를 배우고 싶어요.'],
     ['teach', '가르치다', '티치', 'They teach English at my school.', '그들은 우리 학교에서 영어를 가르쳐요.'],
     ['understand', '이해하다', '언더스탠드', 'I do not understand this question.', '저는 이 질문을 이해하지 못하겠어요.'],
@@ -345,7 +348,7 @@ export const UNITS = [
     ['subject', '과목', '써브젝트', 'History is my favorite subject.', '역사는 제가 가장 좋아하는 과목이에요.'],
     ['exam', '시험', '이그잼', 'I passed the final exam.', '저는 기말시험에 합격했어요.'],
   ]),
-  unit('u28', '일과 직장', [
+  unit('u28', '일과 직장', 3, [
     ['job', '직업, 일자리', '잡', 'He is looking for a job.', '그는 일자리를 찾고 있어요.'],
     ['company', '회사', '컴퍼니', 'My company has fifty employees.', '우리 회사는 직원이 50명이에요.'],
     ['boss', '상사', '보스', 'My boss is on vacation.', '제 상사는 휴가 중이에요.'],
@@ -357,7 +360,7 @@ export const UNITS = [
     ['quit', '그만두다', '큇', 'She decided to quit her job.', '그녀는 일을 그만두기로 했어요.'],
     ['project', '프로젝트, 과제', '프로젝트', 'We finished the project on time.', '우리는 프로젝트를 제때 끝냈어요.'],
   ]),
-  unit('u29', '취미와 여가', [
+  unit('u29', '취미와 여가', 3, [
     ['hobby', '취미', '하비', 'My hobby is taking pictures.', '제 취미는 사진 찍기예요.'],
     ['travel', '여행하다', '트래블', 'I love to travel alone.', '저는 혼자 여행하는 걸 아주 좋아해요.'],
     ['swim', '수영하다', '스윔', 'Can your son swim?', '아드님은 수영할 줄 알아요?'],
@@ -369,7 +372,7 @@ export const UNITS = [
     ['camera', '카메라', '캐머러', 'I bought a used camera.', '저는 중고 카메라를 샀어요.'],
     ['team', '팀', '팀', 'Our team won the game.', '우리 팀이 경기에서 이겼어요.'],
   ]),
-  unit('u30', '더 자세히 말하기', [
+  unit('u30', '더 자세히 말하기', 3, [
     ['always', '항상', '올웨이즈', 'He is always late for work.', '그는 항상 회사에 늦어요.'],
     ['usually', '보통, 대개', '유주얼리', 'We usually eat at home.', '우리는 보통 집에서 먹어요.'],
     ['sometimes', '가끔, 때때로', '썸타임즈', 'She is sometimes late for class.', '그녀는 가끔 수업에 늦어요.'],
@@ -381,7 +384,7 @@ export const UNITS = [
     ['different', '다른', '디퍼런트', 'Her idea is very different.', '그녀의 생각은 아주 달라요.'],
     ['important', '중요한', '임포턴트', 'This is an important meeting.', '이것은 중요한 회의예요.'],
   ]),
-  unit('u31', '의견 말하기', [
+  unit('u31', '의견 말하기', 4, [
     ['agree', '동의하다', '어그리', 'I completely agree with you.', '저는 당신 말에 전적으로 동의해요.'],
     ['opinion', '의견', '어피니언', 'What is your opinion on this?', '이것에 대한 의견이 어떠세요?'],
     ['reason', '이유', '리즌', 'There must be a good reason.', '틀림없이 좋은 이유가 있을 거예요.'],
@@ -393,7 +396,7 @@ export const UNITS = [
     ['admit', '인정하다', '애드밋', 'He refused to admit his mistake.', '그는 자기 실수를 인정하지 않으려 했어요.'],
     ['doubt', '의심하다', '다웃', 'I doubt that he will come.', '저는 그가 올지 의심스러워요.'],
   ]),
-  unit('u32', '업무 영어', [
+  unit('u32', '업무 영어', 4, [
     ['deadline', '마감 기한', '데드라인', 'We barely met the deadline.', '우리는 마감 기한을 겨우 맞췄어요.'],
     ['responsible', '책임이 있는', '리스판써블', 'She is responsible for the budget.', '그녀는 예산을 책임지고 있어요.'],
     ['experience', '경험, 경력', '익스피리언스', 'Do you have any work experience?', '근무 경력이 있으신가요?'],
@@ -405,7 +408,7 @@ export const UNITS = [
     ['employee', '직원', '엠플로이', 'Every employee gets a free lunch.', '모든 직원은 무료 점심을 받아요.'],
     ['promote', '승진시키다', '프로모트', 'The company decided to promote her.', '회사는 그녀를 승진시키기로 했어요.'],
   ]),
-  unit('u33', '뉴스와 사회', [
+  unit('u33', '뉴스와 사회', 4, [
     ['government', '정부', '거번먼트', 'The government announced a new plan.', '정부가 새 계획을 발표했어요.'],
     ['law', '법', '로', 'It is against the law.', '그것은 법에 어긋나요.'],
     ['crime', '범죄', '크라임', 'Crime has fallen in this city.', '이 도시에서는 범죄가 줄었어요.'],
@@ -417,7 +420,7 @@ export const UNITS = [
     ['increase', '증가하다, 오르다', '인크리스', 'Prices will increase next year.', '내년에 물가가 오를 거예요.'],
     ['local', '지역의', '로컬', 'I read the local newspaper.', '저는 지역 신문을 읽어요.'],
   ]),
-  unit('u34', '환경과 자연', [
+  unit('u34', '환경과 자연', 4, [
     ['environment', '환경', '인바이런먼트', 'We must protect the environment.', '우리는 환경을 보호해야 해요.'],
     ['pollution', '오염', '펄루션', 'Air pollution is a serious problem.', '대기 오염은 심각한 문제예요.'],
     ['climate', '기후', '클라이밋', 'The climate is changing quickly.', '기후가 빠르게 변하고 있어요.'],
@@ -429,7 +432,7 @@ export const UNITS = [
     ['protect', '보호하다', '프로텍트', 'Sunglasses protect your eyes.', '선글라스는 눈을 보호해 줘요.'],
     ['species', '(생물의) 종', '스피시즈', 'This species is in danger.', '이 종은 위험에 처해 있어요.'],
   ]),
-  unit('u35', '사람 사이', [
+  unit('u35', '사람 사이', 4, [
     ['relationship', '관계', '릴레이션십', 'They have a close relationship.', '그들은 가까운 사이예요.'],
     ['trust', '신뢰하다', '트러스트', 'You can trust my sister.', '제 여동생을 믿어도 돼요.'],
     ['promise', '약속하다', '프라미스', 'I promise to call you tonight.', '오늘 밤에 전화하겠다고 약속해요.'],
@@ -441,7 +444,7 @@ export const UNITS = [
     ['support', '지지하다, 지원하다', '써포트', 'My family will support me.', '제 가족은 저를 지지해 줄 거예요.'],
     ['polite', '예의 바른', '펄라이트', 'The waiter was very polite.', '그 종업원은 아주 예의 발랐어요.'],
   ]),
-  unit('u36', '기술과 인터넷', [
+  unit('u36', '기술과 인터넷', 4, [
     ['device', '기기, 장치', '디바이스', 'This device is easy to use.', '이 기기는 쓰기 쉬워요.'],
     ['password', '비밀번호', '패스워드', 'I forgot my password again.', '저는 비밀번호를 또 잊어버렸어요.'],
     ['download', '내려받다', '다운로드', 'You can download the file here.', '여기에서 파일을 내려받을 수 있어요.'],
@@ -453,7 +456,7 @@ export const UNITS = [
     ['invent', '발명하다', '인벤트', 'They hope to invent a new engine.', '그들은 새 엔진을 발명하기를 바라요.'],
     ['privacy', '사생활', '프라이버시', 'Everyone has a right to privacy.', '누구나 사생활을 보호받을 권리가 있어요.'],
   ]),
-  unit('u37', '여행 중 문제 해결', [
+  unit('u37', '여행 중 문제 해결', 4, [
     ['reservation', '예약', '레저베이션', 'I have a reservation for two.', '두 명으로 예약했어요.'],
     ['available', '이용할 수 있는', '어베일러블', 'Are there any rooms available?', '이용할 수 있는 방이 있나요?'],
     ['destination', '목적지', '데스티네이션', 'We finally reached our destination.', '우리는 마침내 목적지에 도착했어요.'],
@@ -465,7 +468,7 @@ export const UNITS = [
     ['complain', '불평하다', '컴플레인', 'Some guests complain about the noise.', '몇몇 손님은 소음에 대해 불평해요.'],
     ['recommend', '추천하다', '레커멘드', 'Can you recommend a good restaurant?', '좋은 식당을 추천해 줄 수 있어요?'],
   ]),
-  unit('u38', '생각하고 해결하기', [
+  unit('u38', '생각하고 해결하기', 4, [
     ['knowledge', '지식', '날리지', 'His knowledge of history is amazing.', '그의 역사 지식은 놀라워요.'],
     ['realize', '깨닫다', '리얼라이즈', 'I did not realize it was late.', '저는 시간이 늦은 줄 깨닫지 못했어요.', ['realise']],
     ['imagine', '상상하다', '이매진', 'Imagine a world without music.', '음악이 없는 세상을 상상해 보세요.'],
@@ -477,7 +480,7 @@ export const UNITS = [
     ['ability', '능력', '어빌리티', 'She has the ability to lead.', '그녀는 사람들을 이끄는 능력이 있어요.'],
     ['effort', '노력', '에포트', 'Thank you for your effort.', '노력해 주셔서 감사해요.'],
   ]),
-  unit('u39', '섬세하게 묘사하기', [
+  unit('u39', '섬세하게 묘사하기', 4, [
     ['necessary', '필수적인, 필요한', '네써쎄리', 'Is it really necessary to go?', '꼭 가야 할 필요가 있나요?'],
     ['impossible', '불가능한', '임파써블', 'It seemed impossible at first.', '처음에는 불가능해 보였어요.'],
     ['convenient', '편리한', '컨비니언트', 'Online shopping is very convenient.', '온라인 쇼핑은 아주 편리해요.'],
@@ -489,7 +492,7 @@ export const UNITS = [
     ['complicated', '복잡한', '캄플리케이티드', 'The rules are too complicated.', '규칙이 너무 복잡해요.'],
     ['exhausted', '녹초가 된', '이그조스티드', 'I was exhausted after the hike.', '저는 등산을 하고 나서 녹초가 됐어요.'],
   ]),
-  unit('u40', '문장을 이어 주는 말', [
+  unit('u40', '문장을 이어 주는 말', 4, [
     ['although', '비록 ~이지만', '올도우', 'Although it was raining, we went out.', '비가 오고 있었지만 우리는 나갔어요.'],
     ['however', '그러나, 하지만', '하우에버', 'It is cheap; however, it works well.', '그것은 싸요. 하지만 잘 작동해요.'],
     ['therefore', '그러므로', '데어포어', 'He was sick and therefore stayed home.', '그는 아팠고, 그래서 집에 있었어요.'],
@@ -502,6 +505,9 @@ export const UNITS = [
     ['despite', '~에도 불구하고', '디스파이트', 'We went hiking despite the rain.', '우리는 비가 오는데도 등산을 갔어요.'],
   ]),
 ]
+
+/** @type {Unit[]} */
+export const UNITS = [...CORE_UNITS, ...PURPOSE_ROWS.map((row) => unit(...row))]
 
 /** @type {Word[]} */
 export const WORDS = UNITS.flatMap((u) => u.words)

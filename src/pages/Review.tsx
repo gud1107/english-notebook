@@ -1,6 +1,7 @@
 import { Speaker } from '../components/ui'
 import { WordRun, type Step } from '../components/WordRun'
 import { UNITS, type Word } from '../data/words'
+import { favorPurposes } from '../lib/pick'
 import { dueWords, missedWords, wordState, type Progress } from '../lib/progress'
 import { shuffle } from '../lib/quiz'
 import { getProgress, useProgress } from '../lib/store'
@@ -11,7 +12,7 @@ const reviewWords = (p: Progress) => [...new Set([...missedWords(p), ...dueWords
 
 const makeSteps = (): Step[] => {
   const p = getProgress()
-  return shuffle(reviewWords(p).slice(0, LIMIT)).map((word) => ({
+  return shuffle(favorPurposes(reviewWords(p), p).slice(0, LIMIT)).map((word) => ({
     word,
     kind: wordState(p, word.en).level < 2 ? 'ko-en' : 'spell',
   }))

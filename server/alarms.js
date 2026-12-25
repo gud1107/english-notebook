@@ -1,6 +1,6 @@
 // Study alarms: stores them, books each ring in the queue, and sends the notification.
 import { generateVAPIDKeys, sendNotification } from 'web-push'
-import { wordGroups } from '../src/lib/pick.js'
+import { studyOrder } from '../src/lib/pick.js'
 import { ApiError, json } from './http.js'
 import { nextClock, ringTimes, validZone } from './schedule.js'
 
@@ -31,8 +31,6 @@ const toClient = (a) => ({
 })
 const timing = (a) => ({ time: a.time, days: a.days, tz: a.tz, onceAt: a.once_at })
 
-const pickOne = (list) => list[Math.floor(Math.random() * list.length)]
-
 const localDay = (at, tz) => new Intl.DateTimeFormat('en-CA', { timeZone: tz, dateStyle: 'short' }).format(at)
 
 /** Null when the learner asked not to be reminded after reaching the goal. */
@@ -46,7 +44,7 @@ export function buildMessage(alarm, progress, now) {
       body: `10문제만 풀어요. 오늘은 ${goal}문제 중 ${done}문제를 했어요.`,
       url: '/#/routine',
     }
-  const word = pickOne(wordGroups(progress, now).find((g) => g.length))
+  const word = studyOrder(progress, now)[0]
   return {
     title: `"${word.ko}" 영어로 뭘까요?`,
     body: alarm.label ? `${alarm.label}: 눌러서 답해 보세요` : '눌러서 답해 보세요',

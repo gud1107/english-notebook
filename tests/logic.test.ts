@@ -1,8 +1,9 @@
-import { wordGroups } from '../src/lib/pick'
+import { PURPOSES, purposeUnits, unitsOf } from '../src/data/purposes'
+import { studyOrder } from '../src/lib/pick'
 import { describe, expect, it } from 'vitest'
 import { LESSONS } from '../src/data/grammar'
 import { LEVELS } from '../src/data/levels'
-import { UNITS } from '../src/data/words'
+import { CORE_UNITS, UNITS, type Word } from '../src/data/words'
 import { grade, hasHangul } from '../src/lib/grade'
 import {
   answerGrammar, answerWord, dueWords, emptyProgress, mergeProgress, missedWords, parseProgress, setSettings,
@@ -103,7 +104,7 @@ describe('quiz', () => {
 
 describe('levels', () => {
   it('puts every unit and lesson in exactly one level', () => {
-    expect(LEVELS.flatMap((l) => l.units)).toEqual(UNITS)
+    expect(LEVELS.flatMap((l) => l.units)).toEqual(CORE_UNITS)
     expect(LEVELS.flatMap((l) => l.lessons)).toEqual(LESSONS)
     expect(LEVELS.map((l) => l.n)).toEqual([1, 2, 3, 4])
   })
@@ -137,9 +138,57 @@ describe('merging two devices', () => {
   })
 })
 
-it('notifications and the level screens agree on the words of a level', () => {
-  for (const level of LEVELS) {
-    const all = wordGroups({ settings: { level: level.n } }, 0).at(-1)
-    expect(all).toEqual(level.units.flatMap((u) => u.words))
+describe('study purposes', () => {
+  const asked = (settings: object, words: Record<string, { level: number; miss?: boolean }> = {}) =>
+    Array.from({ length: 400 }, () => studyOrder({ settings, words }, NOW).slice(0, 10)).flat()
+  const share = (list: Word[], ids: string[]) => {
+    const mine = new Set(purposeUnits(ids, 1).flatMap((u) => u.words))
+    return list.filter((w) => mine.has(w)).length / list.length
   }
+
+  it('refer to existing units and use every purpose unit', () => {
+    for (const p of PURPOSES) expect(unitsOf(p).every(Boolean), p.id).toBe(true)
+    const used = new Set(PURPOSES.flatMap((p) => p.units))
+    expect(UNITS.filter((u) => !CORE_UNITS.includes(u) && !used.has(u.id))).toEqual([])
+  })
+
+  it('ask words of the chosen purposes about 70% of the time', () => {
+    for (const id of ['toeic', 'toefl']) {
+      expect(share(asked({ level: 1, purposes: [id] }), [id])).toBeCloseTo(0.7, 1)
+      expect(share(asked({ level: 1 }), [id])).toBe(0)
+    }
+  })
+
+  it('still favour the purpose when many other words were missed', () => {
+    const missed = Object.fromEntries(UNITS.slice(0, 5).flatMap((u) => u.words).map((w) => [w.en, { level: 1, miss: true }]))
+    expect(share(asked({ level: 1, purposes: ['toefl'] }, missed), ['toefl'])).toBeGreaterThan(0.6)
+  })
+
+  it('without a purpose ask the words of the level, each once', () => {
+    for (const level of LEVELS) {
+      const words = level.units.flatMap((u) => u.words)
+      const order = studyOrder({ settings: { level: level.n } }, NOW)
+      expect(order).toHaveLength(words.length)
+      expect(new Set(order)).toEqual(new Set(words))
+    }
+  })
+
+  it('start at the level of the learner', () => {
+    expect(purposeUnits(['toeic'], 1)[0].level).toBe(3)
+    expect(purposeUnits(['daily'], 3)[0].level).toBe(3)
+    expect(purposeUnits(['daily'], 3).at(-1)!.level).toBe(2)
+  })
+
+  it('take turns when several are chosen', () => {
+    const [first, second] = purposeUnits(['travel', 'toeic'], 1)
+    expect([first.id, second.id]).toEqual(['u15', 'u28'])
+    const list = asked({ level: 1, purposes: ['travel', 'toeic'] })
+    for (const id of ['travel', 'toeic']) expect(share(list, [id])).toBeGreaterThan(0.25)
+  })
+
+  it('survive saving, and unknown ones are dropped', () => {
+    const p = setSettings(emptyProgress(), { purposes: ['toeic', 'nope'] })
+    expect(parseProgress(JSON.parse(JSON.stringify(p)))!.settings.purposes).toEqual(['toeic'])
+    expect(parseProgress({ ...emptyProgress(), settings: { level: 2, purposes: 'x' } })!.settings.purposes).toEqual([])
+  })
 })
