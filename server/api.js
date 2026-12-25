@@ -2,6 +2,8 @@
 // so the same code runs on Vercel with Neon and locally with PGlite.
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
+import { createAlarms, createAlarmTables } from './alarms.js'
+import { ApiError, json } from './http.js'
 
 const scryptAsync = promisify(scrypt)
 const COOKIE = '__Host-session'
@@ -11,19 +13,6 @@ const COST = { N: 2 ** 15, r: 8, p: 3, maxmem: 64 * 1024 * 1024 }
 
 const NAME = /^[a-z0-9_]{3,20}$/
 const sha = (s) => createHash('sha256').update(s).digest('hex')
-
-class ApiError extends Error {
-  constructor(status, code) {
-    super(code)
-    this.status = status
-  }
-}
-
-const json = (body, status = 200, headers = {}) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers },
-  })
 
 const cookie = (token, days) => ({
   'set-cookie': `${COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${days * 86400}`,
@@ -70,9 +59,11 @@ async function createTables(sql) {
     data text, rev int not null default 0, updated_at timestamptz not null default now())`
   await sql`create table if not exists attempts (
     key text primary key, n int not null, reset_at timestamptz not null)`
+  await createAlarmTables(sql)
 }
 
-export function createApi(sql) {
+/** @param sql tagged template @param deps how to book and send notifications, see alarms.js */
+export function createApi(sql, deps) {
   let ready
   const init = () => {
     // Two cold starts can create the same table at once; the second try then finds it.
@@ -187,7 +178,10 @@ export function createApi(sql) {
     },
   }
 
-  return async function handle(req) {
+  const alarms = createAlarms(sql, deps, { currentUser, readJson, limit })
+  Object.assign(routes, alarms.routes)
+
+  async function handle(req) {
     try {
       const action = new URL(req.url).pathname.split('/').pop()
       const key = `${req.method} ${action}`
@@ -200,5 +194,13 @@ export function createApi(sql) {
       console.error(e)
       return json({ error: 'server' }, 500)
     }
+  }
+
+  return {
+    handle,
+    async fireAlarm(message) {
+      await init()
+      return alarms.fire(message)
+    },
   }
 }

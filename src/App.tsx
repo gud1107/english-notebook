@@ -1,15 +1,17 @@
 import { lessonById } from './data/grammar'
-import { unitById } from './data/words'
+import { unitById, WORD_BY_ID } from './data/words'
 import { useRoute } from './lib/router'
 import { useSaveFailed } from './lib/store'
 import { useAccount } from './lib/sync'
 import { Account } from './pages/Account'
+import { Alarms } from './pages/Alarms'
 import { Cards } from './pages/Cards'
 import { GrammarList, GrammarQuiz, LessonPage } from './pages/Grammar'
 import { Home } from './pages/Home'
 import { Learn } from './pages/Learn'
 import { LevelCheck, Levels } from './pages/Levels'
 import { Match } from './pages/Match'
+import { NotifiedQuiz, Routine } from './pages/Quiz'
 import { Record } from './pages/Record'
 import { Review, ReviewSession } from './pages/Review'
 import { SentenceSession, SpellSession, TestSession } from './pages/Sessions'
@@ -43,6 +45,9 @@ function studyScreen([page, id, mode]: string[]) {
     if (lesson) return <GrammarQuiz key={id} lesson={lesson} />
   }
   if (page === 'review' && id === 'go') return <ReviewSession />
+  const asked = page === 'quiz' && WORD_BY_ID.get(id)
+  if (asked) return <NotifiedQuiz key={id} word={asked} />
+  if (page === 'routine') return <Routine />
   if (page === 'levels' && id === 'check') return <LevelCheck />
   return null
 }
@@ -56,6 +61,7 @@ function tabScreen([page, id]: string[]) {
   if (page === 'review') return <Review />
   if (page === 'record') return <Record />
   if (page === 'levels') return <Levels />
+  if (page === 'alarms') return <Alarms />
   if (page === 'account') return <Account />
   return <Home />
 }
@@ -94,6 +100,14 @@ export function App() {
             </a>
           ))}
         </nav>
+        <a className="bell" href="#/alarms" aria-label="알림" aria-current={tab === 'alarms' ? 'page' : undefined}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 1.500h-15L6 16.500ZM10 20.500h4"
+              fill="none" stroke="currentColor" strokeWidth="1.800" strokeLinecap="round" strokeLinejoin="round"
+            />
+          </svg>
+        </a>
         <a className="who" href="#/account" aria-current={tab === 'account' ? 'page' : undefined}>
           {meta ? meta.name : '로그인'}
         </a>

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { Word } from '../data/words'
 import { StudyShell } from './ui'
 import { WordQuestion, type Kind } from './WordQuestion'
@@ -9,13 +9,15 @@ export interface Step {
 }
 
 /** A fixed list of questions followed by a result screen. */
-export function WordRun({ title, back, makeSteps, pool, copy, onFinish }: {
+export function WordRun({ title, back, makeSteps, pool, copy, onFinish, more }: {
   title: string
   back: string
   makeSteps: () => Step[]
   pool: (w: Word) => readonly Word[]
   copy?: boolean
   onFinish?: (score: number, total: number) => void
+  /** Extra link on the result screen. */
+  more?: ReactNode
 }) {
   const [run, setRun] = useState(() => ({ id: 0, steps: makeSteps(), full: true }))
   const [results, setResults] = useState<boolean[]>([])
@@ -67,6 +69,7 @@ export function WordRun({ title, back, makeSteps, pool, copy, onFinish }: {
           ) : (
             <p>하나도 틀리지 않았어요.</p>
           )}
+          {more}
           <a className={missed.length ? 'btn' : 'btn primary'} href={back}>
             돌아가기
           </a>

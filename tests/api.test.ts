@@ -3,9 +3,9 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { createApi } from '../server/api.js'
 import { localSql } from '../server/dev.js'
 
-let api
+let api, booked, pushed, clock
 const call = async (method, action, { body, cookie, ip = '1.1.1.1', origin = 'https://site.test' } = {}) => {
-  const res = await api(
+  const res = await api.handle(
     new Request(`https://site.test/api/${action}`, {
       method,
       headers: {
@@ -22,7 +22,14 @@ const ann = { name: 'Ann_1', password: 'correct horse' }
 const data = (x) => ({ v: 1, words: { x }, days: {} })
 
 beforeEach(async () => {
-  api = createApi(await localSql())
+  booked = []
+  pushed = []
+  clock = Date.UTC(2026, 0, 5, 0, 0) // Monday 09:00 in Seoul
+  api = createApi(await localSql(), {
+    now: () => clock,
+    enqueue: async (m) => void booked.push(m),
+    push: async (d, payload) => (pushed.push({ to: d.endpoint, ...JSON.parse(payload) }), d.endpoint.includes('gone') ? 410 : 201),
+  })
 }, 30_000)
 
 describe('accounts', () => {
@@ -85,5 +92,105 @@ describe('progress', () => {
     const { cookie } = await call('POST', 'signup', { body: ann })
     expect((await call('PUT', 'progress', { cookie, body: { rev: 0, data: { v: 9 } } })).status).toBe(400)
     expect((await call('PUT', 'progress', { cookie, body: { rev: 0, data: data('x'.repeat(500_000)) } })).status).toBe(413)
+  }, 30_000)
+})
+
+describe('alarms', () => {
+  const HOUR = 3_600_000
+  const daily = { time: '20:30', days: 127, tz: 'Asia/Seoul', kind: 'quiz', skipDone: false, label: '' }
+  const device = (n) => ({ endpoint: `https://fcm.googleapis.com/fcm/send/${n}`, keys: { p256dh: 'p', auth: 'a' } })
+  let cookie
+  const save = (body) => call('POST', 'alarm', { cookie, body })
+  beforeEach(async () => {
+    cookie = (await call('POST', 'signup', { body: ann })).cookie
+    await call('POST', 'subscribe', { cookie, body: device('phone') })
+  }, 30_000)
+
+  it('books the exact minute in the learner\'s time zone', async () => {
+    const r = await save(daily)
+    expect(r.body.alarms).toMatchObject([{ time: '20:30', days: 127, enabled: true }])
+    expect(booked.map((b) => new Date(b.at).toISOString())).toEqual(['2026-01-05T11:30:00.000Z', '2026-01-06T11:30:00.000Z'])
+  })
+
+  it('rings once per booking and opens a quiz', async () => {
+    await save(daily)
+    clock = booked[0].at
+    expect(await api.fireAlarm(booked[0])).toBe('sent to 1')
+    expect(await api.fireAlarm(booked[0])).toBe('duplicate')
+    expect(pushed).toHaveLength(1)
+    expect(pushed[0].url).toMatch(/^\/#\/quiz\/\w+$/)
+    clock = booked[1].at
+    expect(await api.fireAlarm(booked[1])).toBe('sent to 1')
+  })
+
+  it('ignores bookings of changed, switched-off and deleted alarms', async () => {
+    const { id } = (await save(daily)).body.alarms[0]
+    const old = booked[0]
+    clock = old.at
+    await save({ ...daily, id, time: '21:00' })
+    expect(await api.fireAlarm(old)).toBe('outdated')
+    await save({ ...daily, id, enabled: false })
+    expect(await api.fireAlarm(old)).toBe('outdated')
+    await call('POST', 'alarm-delete', { cookie, body: { id } })
+    expect(await api.fireAlarm(old)).toBe('outdated')
+    expect(pushed).toEqual([])
+  })
+
+  it('switches a one-time alarm off after it rang', async () => {
+    await save({ ...daily, days: 0, time: '08:00' })
+    expect(booked.map((b) => new Date(b.at).toISOString())).toEqual(['2026-01-05T23:00:00.000Z'])
+    clock = booked[0].at
+    expect(await api.fireAlarm(booked[0])).toBe('sent to 1')
+    expect((await call('GET', 'alarms', { cookie })).body.alarms[0].enabled).toBe(false)
+  })
+
+  it('stays quiet after the goal when asked to', async () => {
+    await save({ ...daily, skipDone: true })
+    const p = { v: 1, words: {}, days: { '2026-01-05': 20 }, settings: { goal: 20 } }
+    await call('PUT', 'progress', { cookie, body: { rev: 0, data: p } })
+    clock = booked[0].at
+    expect(await api.fireAlarm(booked[0])).toBe('goal reached')
+    clock = booked[1].at
+    expect(await api.fireAlarm(booked[1])).toBe('sent to 1')
+  })
+
+  it('asks missed words first', async () => {
+    const p = { v: 1, words: { umbrella: { level: 1, miss: true }, dog: { level: 3, due: 1 } }, days: {} }
+    await call('PUT', 'progress', { cookie, body: { rev: 0, data: p } })
+    await call('POST', 'push-test', { cookie, body: {} })
+    expect(pushed[0]).toMatchObject({ title: '"우산" 영어로 뭘까요?', url: '/#/quiz/umbrella' })
+  })
+
+  it('forgets devices that are gone and follows the signed-in user', async () => {
+    await call('POST', 'subscribe', { cookie, body: device('gone') })
+    expect((await call('POST', 'push-test', { cookie, body: {} })).body).toEqual({ sent: 1 })
+    pushed = []
+    await call('POST', 'push-test', { cookie, body: {} })
+    expect(pushed).toHaveLength(1)
+    const bob = (await call('POST', 'signup', { body: { ...ann, name: 'bob' } })).cookie
+    await call('POST', 'subscribe', { cookie: bob, body: device('phone') })
+    expect((await call('POST', 'push-test', { cookie, body: {} })).body).toEqual({ sent: 0 })
+  })
+
+  it('re-books daily, but not more often than hourly', async () => {
+    await save(daily)
+    booked = []
+    expect((await call('GET', 'plan-alarms')).body).toEqual({ booked: 2 })
+    expect((await call('GET', 'plan-alarms')).body).toEqual({ skipped: true })
+    clock += 24 * HOUR
+    expect((await call('GET', 'plan-alarms')).body).toEqual({ booked: 2 })
+  })
+
+  it('rejects bad input, other people\'s alarms and unknown push servers', async () => {
+    for (const bad of [{ time: '25:00' }, { days: 128 }, { tz: 'Mars/Base' }, { kind: 'x' }]) expect((await save({ ...daily, ...bad })).status).toBe(400)
+    const { id } = (await save(daily)).body.alarms[0]
+    const bob = (await call('POST', 'signup', { body: { ...ann, name: 'bob' } })).cookie
+    expect((await call('POST', 'alarm', { cookie: bob, body: { ...daily, id } })).status).toBe(404)
+    await call('POST', 'alarm-delete', { cookie: bob, body: { id } })
+    expect((await call('GET', 'alarms', { cookie })).body.alarms).toHaveLength(1)
+    for (const endpoint of ['http://fcm.googleapis.com/x', 'https://169.254.169.254/x', 'https://fcm.googleapis.com.evil.test/x', 5])
+      expect((await call('POST', 'subscribe', { cookie, body: { ...device('x'), endpoint } })).status).toBe(400)
+    for (let i = 1; i < 20; i++) await save(daily)
+    expect((await save(daily)).body.error).toBe('too_many_alarms')
   }, 30_000)
 })

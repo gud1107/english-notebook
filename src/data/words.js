@@ -1,30 +1,26 @@
-export interface Word {
-  /** Correct spelling. Doubles as the stable id used in saved progress. */
-  en: string
-  ko: string
-  /** Approximate Korean reading, only a helper for absolute beginners. */
-  pron: string
-  ex: string
-  exKo: string
-  /** Other correct spellings (e.g. British English). */
-  alt?: string[]
-}
+// Plain JavaScript because the notification server reads this file as well.
 
-export interface Unit {
-  id: string
-  title: string
-  words: Word[]
-}
+/**
+ * @typedef {object} Word
+ * @property {string} en Correct spelling. Doubles as the stable id used in saved progress.
+ * @property {string} ko
+ * @property {string} pron Approximate Korean reading, only a helper for absolute beginners.
+ * @property {string} ex
+ * @property {string} exKo
+ * @property {string[]} [alt] Other correct spellings (e.g. British English).
+ */
+/** @typedef {{ id: string, title: string, words: Word[] }} Unit */
+/** @typedef {[en: string, ko: string, pron: string, ex: string, exKo: string, alt?: string[]]} Row */
 
-type Row = [en: string, ko: string, pron: string, ex: string, exKo: string, alt?: string[]]
-
-const unit = (id: string, title: string, rows: Row[]): Unit => ({
+/** @type {(id: string, title: string, rows: Row[]) => Unit} */
+const unit = (id, title, rows) => ({
   id,
   title,
   words: rows.map(([en, ko, pron, ex, exKo, alt]) => ({ en, ko, pron, ex, exKo, alt })),
 })
 
-export const UNITS: Unit[] = [
+/** @type {Unit[]} */
+export const UNITS = [
   unit('u01', '인사와 첫마디', [
     ['hello', '안녕하세요', '헬로우', 'Hello, my name is Mina.', '안녕하세요, 제 이름은 미나예요.'],
     ['goodbye', '안녕히 가세요 (작별 인사)', '굿바이', 'It is time to say goodbye.', '작별 인사를 할 시간이에요.'],
@@ -507,6 +503,8 @@ export const UNITS: Unit[] = [
   ]),
 ]
 
-export const WORDS: Word[] = UNITS.flatMap((u) => u.words)
+/** @type {Word[]} */
+export const WORDS = UNITS.flatMap((u) => u.words)
 export const WORD_BY_ID = new Map(WORDS.map((w) => [w.en, w]))
-export const unitById = (id: string) => UNITS.find((u) => u.id === id)
+/** @param {string} id */
+export const unitById = (id) => UNITS.find((u) => u.id === id)

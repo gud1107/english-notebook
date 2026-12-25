@@ -1,3 +1,4 @@
+import { wordGroups } from '../src/lib/pick'
 import { describe, expect, it } from 'vitest'
 import { LESSONS } from '../src/data/grammar'
 import { LEVELS } from '../src/data/levels'
@@ -134,4 +135,11 @@ describe('merging two devices', () => {
     const b = setSettings(laptop, { level: 2 }, NOW + 1)
     expect(mergeProgress(a, b).settings.level).toBe(2)
   })
+})
+
+it('notifications and the level screens agree on the words of a level', () => {
+  for (const level of LEVELS) {
+    const all = wordGroups({ settings: { level: level.n } }, 0).at(-1)
+    expect(all).toEqual(level.units.flatMap((u) => u.words))
+  }
 })

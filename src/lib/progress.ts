@@ -1,6 +1,7 @@
 import { LESSONS } from '../data/grammar'
 import type { Level } from '../data/levels'
 import { WORDS, type Unit } from '../data/words'
+import { LEARNED } from './pick'
 
 export type Mode = 'card' | 'choice' | 'spell'
 
@@ -47,7 +48,7 @@ export interface Settings {
   sound: boolean
 }
 
-export const LEARNED = 3
+export { LEARNED }
 export const MAX_LEVEL = 7
 const DAY = 86_400_000
 const REVIEW_DAYS: Record<number, number> = { 3: 1, 4: 3, 5: 7, 6: 14, 7: 30 }
