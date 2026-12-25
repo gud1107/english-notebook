@@ -41,7 +41,7 @@ const sentences = [
 
 describe('words', () => {
   it('has units of 10 words with unique ids', () => {
-    expect(UNITS).toHaveLength(64)
+    expect(UNITS).toHaveLength(71)
     for (const u of UNITS) expect(u.words, u.id).toHaveLength(10)
     expect(new Set(UNITS.map((u) => u.id)).size).toBe(UNITS.length)
     expect(new Set(WORDS.map((w) => w.en.toLowerCase())).size).toBe(WORDS.length)

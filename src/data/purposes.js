@@ -38,6 +38,14 @@ export const PURPOSES = [
     units: ['u28', 'business1', 'business2', 'u31', 'u32', 'business3', 'business4'],
   },
   {
+    id: 'dev',
+    name: 'IT 개발자',
+    about: '백엔드 웹 개발자가 코드 리뷰, 스프린트 회의, 배포, 장애 보고, 업무 이메일에서 쓰는 비즈니스 영어를 배워요.',
+    sample: ['Could you review my code?', '제 코드를 검토해 주시겠어요?'],
+    from: '레벨 3부터 추천해요',
+    units: ['dev1', 'dev4', 'dev5', 'business1', 'business2', 'dev2', 'dev3', 'dev6', 'dev7'],
+  },
+  {
     id: 'toeic',
     name: '토익',
     about: '채용, 사무실, 주문과 배송, 공지문처럼 토익에 자주 나오는 상황의 단어를 배워요.',
