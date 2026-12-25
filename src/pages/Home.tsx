@@ -1,11 +1,14 @@
 import { chooseLevel, LevelPicker } from '../components/LevelPicker'
 import { Star } from '../components/Feedback'
+import { Gem, Mascot } from '../components/Mascot'
 import { Ring, Ruled, Speaker } from '../components/ui'
 import { UnitList } from '../components/UnitList'
 import { LEVELS, levelByNumber } from '../data/levels'
 import { purposeUnits, validPurposes } from '../data/purposes'
 import type { Unit } from '../data/words'
+import { weekDays, weekPoints } from '../lib/league'
 import { dayKey, dueWords, LEARNED, levelStats, retryCount, streak, unitStats, wordState } from '../lib/progress'
+import { BADGES, canClaim, gems, worn } from '../lib/goals'
 import { useProgress } from '../lib/store'
 
 /** Purposes can cover many units. Home shows the next few. */
@@ -24,6 +27,7 @@ export function Home() {
   const due = dueWords(p).length
   const { goal } = p.settings
   const today = p.days[dayKey(Date.now())] ?? 0
+  const rewards = BADGES.filter((b) => canClaim(p, b)).length
   const started = Object.keys(p.days).length > 0
 
   return (
@@ -82,6 +86,26 @@ export function Home() {
           </div>
         </dl>
       </section>
+
+      <nav className="buddy panel" aria-label="보상과 리그">
+        <a href="#/buddy">
+          <Mascot items={worn(p)} size={60} />
+          <span>
+            <b>또박이</b>
+            <span className="sub">
+              <Gem /> {gems(p)}
+            </span>
+          </span>
+        </a>
+        <a href="#/badges">
+          <b>도전 과제</b>
+          <span className={rewards ? 'chip hot' : 'sub'}>{rewards ? `보상 ${rewards}개` : '진행 중'}</span>
+        </a>
+        <a href="#/league">
+          <b>리그전</b>
+          <span className="sub">이번 주 {weekPoints(p.days, weekDays(dayKey(Date.now())))}점</span>
+        </a>
+      </nav>
 
       {retry + due > 0 && (
         <a className="due" href="#/review">

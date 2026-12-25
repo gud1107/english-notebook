@@ -4,6 +4,7 @@ import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
 import { createAlarms, createAlarmTables } from './alarms.js'
 import { ApiError, json } from './http.js'
+import { createLeague, createLeagueTable } from './league.js'
 
 const scryptAsync = promisify(scrypt)
 const COOKIE = '__Host-session'
@@ -60,6 +61,7 @@ async function createTables(sql) {
   await sql`create table if not exists attempts (
     key text primary key, n int not null, reset_at timestamptz not null)`
   await createAlarmTables(sql)
+  await createLeagueTable(sql)
 }
 
 /** @param sql tagged template @param deps how to book and send notifications, see alarms.js */
@@ -172,14 +174,18 @@ export function createApi(sql, deps) {
       if (!Number.isInteger(rev) || data?.v !== 1) throw new ApiError(400, 'bad_request')
       const [saved] = await sql`update progress set data = ${JSON.stringify(data)}, rev = rev + 1, updated_at = now()
         where user_id = ${user.id} and rev = ${rev} returning rev`
-      if (saved) return json({ rev: saved.rev })
+      if (saved) {
+        await league.refresh(user.id, data)
+        return json({ rev: saved.rev })
+      }
       const [row] = await sql`select data, rev from progress where user_id = ${user.id}`
       return json({ rev: row.rev, data: row.data && JSON.parse(row.data) }, 409)
     },
   }
 
   const alarms = createAlarms(sql, deps, { currentUser, readJson, limit })
-  Object.assign(routes, alarms.routes)
+  const league = createLeague(sql, deps.now ?? Date.now, { currentUser, readJson, limit })
+  Object.assign(routes, alarms.routes, league.routes)
 
   async function handle(req) {
     try {

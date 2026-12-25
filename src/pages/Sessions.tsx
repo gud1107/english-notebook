@@ -26,6 +26,10 @@ export const HearSession = ({ unit }: { unit: Unit }) => (
   <WordRun title={`${unit.title} 문장 듣기`} back={`#/unit/${unit.id}`} makeSteps={stepsOf(unit, 'hear')} pool={() => unit.words} />
 )
 
+export const SaySession = ({ unit }: { unit: Unit }) => (
+  <WordRun title={`${unit.title} 말로 답하기`} back={`#/unit/${unit.id}`} makeSteps={stepsOf(unit, 'say')} pool={() => unit.words} />
+)
+
 export const SpeakSession = ({ unit }: { unit: Unit }) => (
   <WordRun title={`${unit.title} 말하기`} back={`#/unit/${unit.id}`} makeSteps={stepsOf(unit, 'speak')} pool={() => unit.words} />
 )

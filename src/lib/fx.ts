@@ -46,6 +46,20 @@ export function react(ok: boolean): number {
   return combo
 }
 
+/** One gentle tone: close, try again. Does not end a run of right answers. */
+export function nudge() {
+  if (!getProgress().settings.fx) return
+  try {
+    audio ??= new AudioContext()
+    void audio.resume()
+    tone(440, 0, 0.3, 0.12)
+    tone(523.25, 0.12, 0.35, 0.1)
+  } catch {
+    /* sound is a bonus */
+  }
+  navigator.vibrate?.(20)
+}
+
 export const resetCombo = () => {
   combo = 0
 }

@@ -1,7 +1,8 @@
 import { LESSONS } from '../data/grammar'
 import type { Level } from '../data/levels'
 import { validPurposes } from '../data/purposes'
-import { WORDS, type Unit } from '../data/words'
+import { SENTENCES } from '../data/sentences'
+import { UNITS, WORDS, type Unit, type Word } from '../data/words'
 import { LEARNED } from './pick'
 
 export type Mode = 'card' | 'choice' | 'spell'
@@ -42,6 +43,10 @@ export interface Progress {
   match: Record<string, number>
   /** Own word list: word → when it was saved, or minus the time it was taken out (so that devices can agree). */
   stars: Record<string, number>
+  /** Sounds that are easy to mix up: sound id → answers */
+  sounds: Record<string, { ok: number; no: number }>
+  /** Claimed rewards and bought items: "badge/…" or "item/…" → when */
+  got: Record<string, number>
   /** local date → number of answers */
   days: Record<string, number>
   settings: Settings
@@ -59,12 +64,16 @@ export interface Settings {
   sound: boolean
   /** Sounds and vibration for right and wrong answers. */
   fx: boolean
+  /** Say the English word instead of choosing it. */
+  voice: boolean
+  /** Items the character wears. */
+  outfit: string[]
 }
 
 export { LEARNED }
-export const MAX_LEVEL = 7
+export const MAX_LEVEL = 10
 const DAY = 86_400_000
-const REVIEW_DAYS: Record<number, number> = { 3: 1, 4: 3, 5: 7, 6: 14, 7: 30 }
+const REVIEW_DAYS: Record<number, number> = { 3: 1, 4: 3, 5: 7, 6: 14, 7: 30, 8: 90, 9: 180, 10: 365 }
 
 export const emptyProgress = (): Progress => ({
   v: 1,
@@ -74,8 +83,10 @@ export const emptyProgress = (): Progress => ({
   tests: [],
   match: {},
   stars: {},
+  sounds: {},
+  got: {},
   days: {},
-  settings: { level: 1, purposes: [], goal: 20, pron: true, sound: true, fx: true },
+  settings: { level: 1, purposes: [], goal: 20, pron: true, sound: true, fx: true, voice: false, outfit: [] },
   settingsAt: 0,
 })
 
@@ -150,6 +161,11 @@ export function answerGrammar(p: Progress, lesson: string, q: number, ok: boolea
   return countDay({ ...p, grammar: { ...p.grammar, [lesson]: { ...p.grammar[lesson], [q]: ok && !retry } } }, now)
 }
 
+export function answerSound(p: Progress, id: string, ok: boolean, now = Date.now()): Progress {
+  const s = p.sounds[id] ?? { ok: 0, no: 0 }
+  return countDay({ ...p, sounds: { ...p.sounds, [id]: { ok: s.ok + (ok ? 1 : 0), no: s.no + (ok ? 0 : 1) } } }, now)
+}
+
 export const isStarred = (p: Progress, id: string) => p.stars[id] > 0
 
 export const toggleStar = (p: Progress, id: string, now = Date.now()): Progress => ({
@@ -201,7 +217,7 @@ export const dueWords = (p: Progress, now = Date.now()) =>
 
 export const missedWords = (p: Progress) => WORDS.filter((w) => p.words[w.en]?.miss)
 
-export const missedSentences = (p: Progress) => WORDS.filter((w) => p.sentences[w.en]?.miss)
+export const missedSentences = (p: Progress) => [...WORDS, ...SENTENCES].filter((w) => p.sentences[w.en]?.miss)
 
 export const missedGrammar = (p: Progress) =>
   LESSONS.flatMap((lesson) => lesson.questions.flatMap((_, index) => (p.grammar[lesson.id]?.[index] === false ? [{ lesson, index }] : [])))
@@ -211,7 +227,22 @@ export const retryCount = (p: Progress) => missedWords(p).length + missedSentenc
 
 export const starredWords = (p: Progress) => WORDS.filter((w) => isStarred(p, w.en))
 
+/** Key of a saved sentence: its own id, or the word whose example it is. */
+export const sentenceKey = (w: Word) => (w.en.includes('/') ? w.en : `ex/${w.en}`)
+
+export const starredSentences = (p: Progress) => [...WORDS, ...SENTENCES].filter((w) => isStarred(p, sentenceKey(w)))
+
 export const learnedCount = (p: Progress) => WORDS.filter((w) => wordState(p, w.en).level >= LEARNED).length
+
+/** Share of learned words by difficulty, and the highest difficulty where at least half are learned (0 = none yet). */
+export function vocabulary(p: Progress) {
+  const shares = [1, 2, 3, 4].map((n) => {
+    const words = UNITS.filter((u) => u.level === n).flatMap((u) => u.words)
+    const learned = words.filter((w) => wordState(p, w.en).level >= LEARNED).length
+    return { learned, total: words.length }
+  })
+  return { shares, grade: shares.findLastIndex((s) => s.learned * 2 >= s.total) + 1 }
+}
 
 export const grammarDone = (p: Progress) =>
   LESSONS.filter((l) => lessonStats(p, l.id, l.questions.length).right === l.questions.length).length
@@ -261,6 +292,8 @@ export function parseProgress(raw: unknown): Progress | null {
     ) as TestRecord[],
     match: numbers(raw.match),
     stars: numbers(raw.stars),
+    sounds: pick(raw.sounds, (x) => num(x.ok) && num(x.no)),
+    got: numbers(raw.got),
     days: numbers(raw.days),
     settings: {
       level: num(s.level) && [1, 2, 3, 4].includes(s.level) ? s.level : base.settings.level,
@@ -269,12 +302,14 @@ export function parseProgress(raw: unknown): Progress | null {
       pron: typeof s.pron === 'boolean' ? s.pron : base.settings.pron,
       sound: typeof s.sound === 'boolean' ? s.sound : base.settings.sound,
       fx: typeof s.fx === 'boolean' ? s.fx : base.settings.fx,
+      voice: typeof s.voice === 'boolean' ? s.voice : base.settings.voice,
+      outfit: Array.isArray(s.outfit) ? s.outfit.filter((x) => typeof x === 'string').slice(0, 10) : [],
     },
     settingsAt: num(raw.settingsAt) ? raw.settingsAt : 0,
   }
 }
 
-export const isEmpty = (p: Progress) => [p.days, p.words, p.stars].every((x) => Object.keys(x).length === 0)
+export const isEmpty = (p: Progress) => [p.days, p.words, p.stars, p.got].every((x) => Object.keys(x).length === 0)
 
 function mergeBy<T>(a: Record<string, T>, b: Record<string, T>, pickOne: (x: T, y: T) => T): Record<string, T> {
   const out = { ...a }
@@ -298,6 +333,8 @@ export function mergeProgress(a: Progress, b: Progress): Progress {
     tests: [...tests.values()].sort((x, y) => x.at - y.at).slice(-100),
     match: mergeBy(a.match, b.match, Math.min),
     stars: mergeBy(a.stars, b.stars, (x, y) => (Math.abs(x) >= Math.abs(y) ? x : y)),
+    sounds: mergeBy(a.sounds, b.sounds, (x, y) => (total(x) >= total(y) ? x : y)),
+    got: mergeBy(a.got, b.got, Math.min),
     days: mergeBy(a.days, b.days, Math.max),
     settings: newer.settings,
     settingsAt: newer.settingsAt,

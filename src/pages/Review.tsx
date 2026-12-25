@@ -7,7 +7,7 @@ import { fillBlank } from '../data/grammar'
 import { UNITS, type Word } from '../data/words'
 import { favorPurposes } from '../lib/pick'
 import {
-  dueWords, missedGrammar, missedSentences, missedWords, retryCount, starredWords, wordState, type Progress,
+  dueWords, missedGrammar, missedSentences, missedWords, retryCount, sentenceKey, starredSentences, starredWords, wordState, type Progress,
 } from '../lib/progress'
 import { shuffle } from '../lib/quiz'
 import { getProgress, useProgress } from '../lib/store'
@@ -31,12 +31,13 @@ const makeSteps = (): Step[] => {
 
 const savedSteps = (): Step[] => {
   const p = getProgress()
-  return shuffle(starredWords(p))
-    .slice(0, LIMIT)
-    .map((word) => ({ word, kind: kindForLevel(wordState(p, word.en).level) }))
+  return shuffle<Step>([
+    ...starredWords(p).map((word): Step => ({ word, kind: kindForLevel(wordState(p, word.en).level) })),
+    ...starredSentences(p).map((word): Step => ({ word, kind: 'order' })),
+  ]).slice(0, LIMIT)
 }
 
-const poolFor = (w: Word) => UNITS.find((u) => u.words.includes(w))!.words
+const poolFor = (w: Word) => UNITS.find((u) => u.words.includes(w))?.words ?? []
 
 export const ReviewSession = () => <WordRun title="복습" back="#/review" makeSteps={makeSteps} pool={poolFor} copy />
 
@@ -48,6 +49,8 @@ export function Review() {
   const due = onlyDue(p)
   const total = retry + due.length
   const saved = starredWords(p)
+  const savedSentences = starredSentences(p)
+  const savedCount = saved.length + savedSentences.length
   const sentences = missedSentences(p).map((w) => [w.ex, w.exKo])
   const grammar = missedGrammar(p).map(({ lesson, index }) => {
     const q = lesson.questions[index]
@@ -90,15 +93,16 @@ export function Review() {
       <SentenceGroup title="틀린 문법" items={grammar} />
       <WordGroup title="다시 볼 때가 된 단어" words={due} />
 
-      <h2>내 단어장 {saved.length > 0 && `${saved.length}개`}</h2>
-      {saved.length === 0 ? (
-        <p className="sub">단어 옆의 책갈피를 누르면 여기에 모이고, 루틴과 알림에 먼저 나와요.</p>
+      <h2>내 단어장 {savedCount > 0 && `${savedCount}개`}</h2>
+      {savedCount === 0 ? (
+        <p className="sub">단어나 문장 옆의 책갈피를 누르면 여기에 모여요. 담은 단어는 루틴과 알림에 먼저 나와요.</p>
       ) : (
         <>
           <a className="btn" href="#/review/saved">
             내 단어장으로 연습하기
           </a>
-          <Words words={saved} />
+          {saved.length > 0 && <Words words={saved} />}
+          {savedSentences.length > 0 && <Sentences items={savedSentences.map((w) => ({ en: w.ex, ko: w.exKo, saved: sentenceKey(w) }))} />}
         </>
       )}
     </>
@@ -139,17 +143,22 @@ function SentenceGroup({ title, items }: { title: string; items: string[][] }) {
       <h2>
         {title} {items.length}개
       </h2>
-      <ul className="words compact">
-        {items.map(([en, ko], i) => (
-          <li key={i}>
-            <Speaker text={en} />
-            <div className="word">
-              <span lang="en">{en}</span>
-              <span className="ko sub">{ko}</span>
-            </div>
-          </li>
-        ))}
-      </ul>
+      <Sentences items={items.map(([en, ko]) => ({ en, ko }))} />
     </>
   )
 }
+
+const Sentences = ({ items }: { items: { en: string; ko: string; saved?: string }[] }) => (
+  <ul className="words compact">
+    {items.map(({ en, ko, saved }, i) => (
+      <li key={saved ?? i}>
+        <Speaker text={en} />
+        <div className="word">
+          <span lang="en">{en}</span>
+          <span className="ko sub">{ko}</span>
+        </div>
+        {saved && <Bookmark word={saved} name={en} />}
+      </li>
+    ))}
+  </ul>
+)

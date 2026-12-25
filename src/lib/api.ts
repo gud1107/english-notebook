@@ -27,6 +27,7 @@ const ERRORS: Record<string, string> = {
   too_many: '시도가 너무 많았어요. 잠시 뒤에 다시 해 주세요.',
   signed_out: '로그인이 풀렸어요. 다시 로그인해 주세요.',
   too_many_alarms: '알람은 20개까지 만들 수 있어요. 쓰지 않는 알람을 지워 주세요.',
+  bad_nick: '별명은 한글, 영어, 숫자로 2~12자까지 쓸 수 있어요.',
   not_found: '이미 지워진 알람이에요. 화면을 새로 고쳐 주세요.',
 }
 export const messageOf = (r: Reply) =>

@@ -39,11 +39,13 @@ function Celebration({ combo }: { combo: number }) {
 }
 
 /** Result of an answer. Sits at the bottom of the screen, within thumb reach. */
-export function Feedback({ ok, combo, retry, children, action }: {
+export function Feedback({ ok, combo, retry, mark = true, children, action }: {
   ok: boolean
   combo: number
   /** Asked again right after a mistake. */
   retry?: boolean
+  /** Say that a mistake was marked for later. */
+  mark?: boolean
   children?: ReactNode
   action: ReactNode
 }) {
@@ -52,7 +54,7 @@ export function Feedback({ ok, combo, retry, children, action }: {
       {ok && <Celebration combo={combo} />}
       <div role="status">
         <p className="verdict">{ok ? '정답이에요!' : '아쉬워요. 정답을 확인해 보세요.'}</p>
-        {!ok && (
+        {!ok && mark && (
           <p className="again">
             <Star /> 다음에 다시 연습하도록 표시했어요
           </p>

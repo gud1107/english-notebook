@@ -4,7 +4,13 @@ import dictionary from 'dictionary-en'
 import nspell from 'nspell'
 import { describe, expect, it } from 'vitest'
 import { fillBlank, LESSONS } from '../src/data/grammar'
+import { PATTERNS } from '../src/data/patterns'
+import { SENTENCES } from '../src/data/sentences'
+import { SOUNDS } from '../src/data/sounds'
+import { SYNONYMS } from '../src/data/synonyms'
+import { TALKS } from '../src/data/talks'
 import { UNITS, WORDS } from '../src/data/words'
+import { checkNeeds } from '../src/lib/grade'
 import { splitExample } from '../src/lib/quiz'
 
 const spell = nspell(dictionary as never)
@@ -32,6 +38,8 @@ const FALSE_ALARMS = new Set([
 
 const sentences = [
   ...WORDS.map((w) => w.ex),
+  ...SENTENCES.map((s) => s.ex),
+  ...TALKS.flatMap((t) => [...t.turns.map((x) => x.them[0]), t.end[0]]),
   ...LESSONS.flatMap((l) => [
     ...l.examples.map(([en]) => en),
     l.mistake[1],
@@ -83,6 +91,36 @@ describe('sentences', () => {
     }
     expect(bad).toEqual([])
   }, 120_000)
+})
+
+describe('patterns, conversations and sounds', () => {
+  it('has unique ids, sentences and complete sets', () => {
+    expect(new Set(SENTENCES.map((s) => s.en)).size).toBe(SENTENCES.length)
+    for (const p of PATTERNS) expect(p.items, p.id).toHaveLength(5)
+    expect([1, 2, 3, 4].map((n) => PATTERNS.filter((p) => p.level === n).length)).toEqual([6, 6, 6, 6])
+    const all = PATTERNS.flatMap((p) => p.items.map(([en]) => en))
+    expect(new Set(all).size).toBe(all.length)
+  })
+  it('accepts every model answer in a conversation', () => {
+    for (const t of TALKS) for (const x of t.turns) expect(checkNeeds(x.model[0], x.need).filter((n) => !n.ok), x.model[0]).toEqual([])
+  })
+  it('does not accept an empty or unrelated answer', () => {
+    for (const t of TALKS) for (const x of t.turns) for (const bad of ['', 'banana']) expect(checkNeeds(bad, x.need).every((n) => n.ok), x.goal).toBe(false)
+  })
+  it('spells the sound pairs correctly', () => {
+    for (const s of SOUNDS) for (const [a, , b] of s.pairs) expect([a, b].filter((w) => !spell.correct(w))).toEqual([])
+  })
+})
+
+describe('synonyms', () => {
+  it('belong to a word of the course, are spelled correctly and are not the answer itself', () => {
+    const byId = new Map(WORDS.map((w) => [w.en, w]))
+    for (const [word, list] of Object.entries(SYNONYMS)) {
+      expect(byId.has(word), word).toBe(true)
+      expect(new Set([word, ...(byId.get(word)!.alt ?? []), ...list]).size, word).toBe(1 + (byId.get(word)!.alt?.length ?? 0) + list.length)
+      expect(list.flatMap((s) => s.split(' ')).filter((s) => !spell.correct(s))).toEqual([])
+    }
+  })
 })
 
 describe('grammar questions', () => {

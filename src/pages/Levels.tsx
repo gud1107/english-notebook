@@ -14,7 +14,7 @@ export function Levels() {
       <h1>레벨별 수준</h1>
       <p className="lead">레벨은 언제든 올리거나 내릴 수 있어요. 바꿔도 지금까지의 기록은 그대로 남아요.</p>
       <a className="btn primary" href="#/levels/check">
-        내 수준 확인하기 (최대 16문제)
+        내 수준 확인하기 (최대 20문제)
       </a>
       <ol className="levels">
         {LEVELS.map((l) => {
@@ -79,13 +79,13 @@ interface CheckQ {
   answer: string
 }
 
-const PER_LEVEL = 4
-const PASS = 3
+const PER_LEVEL = 5
+const PASS = 4
 
-/** Two words and two grammar questions from one level. */
+/** Three words and two grammar questions from one level. */
 function questionsFor(l: Level): CheckQ[] {
   const words = shuffle(l.units)
-    .slice(0, 2)
+    .slice(0, 3)
     .map((u): CheckQ => {
       const w = shuffle(u.words)[0]
       return {

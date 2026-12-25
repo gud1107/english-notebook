@@ -1,3 +1,6 @@
+import { SYNONYMS } from '../data/synonyms'
+import type { Need } from '../data/talks'
+
 export interface Mark {
   ch: string
   ok: boolean
@@ -56,6 +59,10 @@ export function grade(input: string, answer: string, alt: string[] = []): Grade 
   return { ok: false, ...marks }
 }
 
+/** The synonym that was given instead of the word, or undefined. */
+export const synonymIn = (answers: string[], word: string) =>
+  SYNONYMS[word]?.find((s) => answers.some((a) => tidy(a).toLowerCase().replace(/^(to|an?|the) /, '') === s))
+
 /** True when the Korean keyboard is still on, which is not a spelling mistake. */
 export const hasHangul = (s: string) => /[\u1100-\u11ff\u3130-\u318f\uac00-\ud7a3]/.test(s)
 
@@ -71,6 +78,9 @@ const tokens = (s: string) =>
     .replace(/'m\b/g, ' am')
     .replace(/'re\b/g, ' are')
     .replace(/'ll\b/g, ' will')
+    .replace(/'ve\b/g, ' have')
+    .replace(/'d\b/g, ' would')
+    .replace(/\blet's\b/g, 'let us')
     .replace(/\b(it|that|he|she|what|where|who|there)'s\b/g, '$1 is')
     .replace(/[^a-z0-9' ]/g, ' ')
     .split(' ')
@@ -104,4 +114,38 @@ export function gradeSpeech(heard: string[], sentence: string): { ok: boolean; w
     if (lcs[0][0] > best.hits) best = { hits: lcs[0][0], words: words.map((ch, k) => ({ ch, ok: !missing.has(k) })) }
   }
   return { ok: best.hits / target.length >= SPOKEN_SHARE, words: best.words }
+}
+
+const phrase = (s: string) => ` ${tokens(s).join(' ')} `
+
+/** Which required parts of a free answer are there? Contractions and capitals do not matter. */
+export const checkNeeds = (answer: string, need: Need[]) => {
+  const said = phrase(answer)
+  return need.map((n) => ({ label: n.label, ok: n.any.some((x) => said.includes(phrase(x))) }))
+}
+
+/** Words that sound the same. The browser writes down whichever it likes. */
+const SAME_SOUND = `sea see|son sun|meet meat|right write|hear here|buy by bye|week weak|two to too|four for|eight ate|flour flower|blue blew
+know no|new knew|one won|red read|mail male|wait weight|whole hole|hour our|sale sail|tail tale|plane plain|eye i|bear bare|brake break
+role roll|site sight cite|there their|wear where|piece peace|steel steal|fair fare|pair pear|sent cent scent|through threw|wood would
+cash cache|road rode|berry bury|rain reign|principal principle|weather whether|board bored`
+  .split(/[|\n]/)
+  .map((s) => s.split(' '))
+
+/** True when one of the guesses is or contains the word, or a word that sounds the same. */
+export const saidWord = (heard: string[], word: string) => {
+  const same = SAME_SOUND.find((g) => g.includes(word.toLowerCase())) ?? [word]
+  return heard.some((g) => same.some((w) => phrase(g).includes(phrase(w))))
+}
+
+/** Small advice on an answer whose content is fine. */
+export function adviceFor(answer: string, spoken: boolean): string[] {
+  const a = tidy(answer)
+  const out = []
+  if (/^(i want|give me)\b/i.test(a)) out.push('부탁할 때는 "I would like ..."나 "Can I have ...?"가 더 공손해요.')
+  if (spoken) return out
+  if (/^[a-z]/.test(a)) out.push('문장의 첫 글자는 대문자로 써요.')
+  if (/\bi\b/.test(a)) out.push('"나"를 뜻하는 I는 언제나 대문자로 써요.')
+  if (!/[.!?]$/.test(answer.trim())) out.push('문장 끝에는 마침표나 물음표를 붙여요.')
+  return out.slice(0, 2)
 }

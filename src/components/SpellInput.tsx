@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from 'react'
-import { grade, hasHangul, tidy, type Grade } from '../lib/grade'
+import { nudge } from '../lib/fx'
+import { grade, hasHangul, synonymIn, tidy, type Grade } from '../lib/grade'
+import { Close } from './Close'
 import { Letters } from './ui'
 
 /** Phones like to "fix" spelling, which would defeat the exercise. */
@@ -13,6 +15,7 @@ export function SpellInput({ answer, alt, onAnswer }: {
   const [value, setValue] = useState('')
   const [hint, setHint] = useState(false)
   const [result, setResult] = useState<Grade | null>(null)
+  const [close, setClose] = useState('')
   const hangul = hasHangul(value)
 
   const finish = (input: string) => {
@@ -23,6 +26,12 @@ export function SpellInput({ answer, alt, onAnswer }: {
   const submit = (e: FormEvent) => {
     e.preventDefault()
     if (result || hangul || !tidy(value)) return
+    const synonym = grade(value, answer, alt).ok ? undefined : synonymIn([value], answer)
+    if (synonym) {
+      nudge()
+      setClose(synonym)
+      return setValue('')
+    }
     finish(value)
   }
 
@@ -39,6 +48,7 @@ export function SpellInput({ answer, alt, onAnswer }: {
         maxLength={40}
         onChange={(e) => setValue(e.target.value)}
       />
+      {close && <Close said={close} answer={answer} />}
       <p className="spell-help" aria-live="polite">
         {hangul ? (
           <strong className="warn">한글로 입력되고 있어요. 한/영 키를 눌러 영어로 바꿔 주세요.</strong>

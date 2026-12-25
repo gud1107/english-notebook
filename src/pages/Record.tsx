@@ -3,8 +3,9 @@ import { LEVELS } from '../data/levels'
 import { LESSONS } from '../data/grammar'
 import { unitById, WORDS } from '../data/words'
 import {
-  accuracy, dayKey, emptyProgress, grammarDone, learnedCount, parseProgress, setSettings, streak, type Progress, type Settings,
+  accuracy, dayKey, emptyProgress, grammarDone, learnedCount, parseProgress, setSettings, streak, vocabulary, type Progress, type Settings,
 } from '../lib/progress'
+import { Bar } from '../components/ui'
 import { getProgress, update, useProgress } from '../lib/store'
 import { useAccount } from '../lib/sync'
 import { SyncNote } from './Account'
@@ -64,6 +65,8 @@ export function Record() {
           </dd>
         </div>
       </dl>
+
+      <Vocabulary />
 
       <h2>출석 도장</h2>
       <p className="sub">하루 목표 {p.settings.goal}문제를 채우면 도장이 찍혀요. 숫자는 그날 푼 문제 수예요.</p>
@@ -140,12 +143,50 @@ export function Record() {
           <input type="checkbox" role="switch" className="switch" checked={p.settings.sound} onChange={(e) => setting({ sound: e.target.checked })} />
         </label>
         <label>
+          단어 문제를 말로 답하기
+          <input type="checkbox" role="switch" className="switch" checked={p.settings.voice} onChange={(e) => setting({ voice: e.target.checked })} />
+        </label>
+        <label>
           정답·오답 효과음과 진동
           <input type="checkbox" role="switch" className="switch" checked={p.settings.fx} onChange={(e) => setting({ fx: e.target.checked })} />
         </label>
       </div>
 
       <Backup />
+    </>
+  )
+}
+
+function Vocabulary() {
+  const { shares, grade } = vocabulary(useProgress())
+  const next = LEVELS[grade]
+  const missing = next && Math.ceil(shares[grade].total / 2) - shares[grade].learned
+  return (
+    <>
+      <h2>어휘 등급</h2>
+      <p>
+        {grade > 0 ? (
+          <>
+            지금 어휘 등급은 <b>{LEVELS[grade - 1].cefr}</b> 정도예요.
+          </>
+        ) : (
+          '아직 등급을 정하기에는 익힌 단어가 적어요.'
+        )}
+        {next && ` 레벨 ${next.n} 단어를 ${missing}개 더 익히면 ${next.cefr} 등급이 돼요.`}
+      </p>
+      <ul className="vocab panel">
+        {LEVELS.map((l, i) => (
+          <li key={l.n}>
+            <span>
+              <b>{l.cefr}</b> <span className="sub">레벨 {l.n}</span>
+            </span>
+            <Bar value={(shares[i].learned / shares[i].total) * 100} label={`${l.cefr} 단어`} />
+            <span className="sub">
+              {shares[i].learned} / {shares[i].total}
+            </span>
+          </li>
+        ))}
+      </ul>
     </>
   )
 }

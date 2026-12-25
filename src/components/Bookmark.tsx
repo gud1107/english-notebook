@@ -1,15 +1,20 @@
 import { isStarred, toggleStar } from '../lib/progress'
 import { update, useProgress } from '../lib/store'
 
-/** Puts a word into the learner's own list, or takes it out. */
-export function Bookmark({ word, label }: { word: string; label?: boolean }) {
+/** Puts a word or sentence into the learner's own list, or takes it out. */
+export function Bookmark({ word, name = word, label }: {
+  /** Key of a word or sentence. */
+  word: string
+  name?: string
+  label?: boolean
+}) {
   const on = isStarred(useProgress(), word)
   return (
     <button
       type="button"
       className={`bookmark ${on ? 'is-on' : ''} ${label ? 'with-label' : ''}`}
       aria-pressed={on}
-      aria-label={`${word} 내 단어장에 담기`}
+      aria-label={`${name} 내 단어장에 담기`}
       onClick={() => update((p) => toggleStar(p, word))}
     >
       <svg viewBox="0 0 24 24" aria-hidden="true">

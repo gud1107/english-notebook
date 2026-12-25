@@ -194,3 +194,41 @@ describe('alarms', () => {
     expect((await save(daily)).body.error).toBe('too_many_alarms')
   }, 30_000)
 })
+
+describe('league', () => {
+  const join = async (name, nick, days) => {
+    const { cookie } = await call('POST', 'signup', { body: { name, password: 'correct horse' } })
+    await call('PUT', 'progress', { cookie, body: { rev: 0, data: { v: 1, words: {}, days } } })
+    return { cookie, reply: nick && (await call('POST', 'league', { cookie, body: { nick } })) }
+  }
+
+  it('shows nickname and points of people who joined, and nothing else', async () => {
+    const a = await join('ann_1', '연필 왕', { '2026-01-05': 12 })
+    const b = await join('bob_1', 'Bob', { '2026-01-05': 30 })
+    await join('cat_1', '', { '2026-01-05': 99 })
+    expect(b.reply.body).toEqual({
+      joined: true, nick: 'Bob', week: '2026-01-05', tier: 0, points: 30,
+      players: [{ nick: 'Bob', points: 30, me: true }, { nick: '연필 왕', points: 12 }],
+    })
+    // Points follow the saved progress without joining again.
+    await call('PUT', 'progress', { cookie: a.cookie, body: { rev: 1, data: { v: 1, words: {}, days: { '2026-01-05': 40 } } } })
+    expect((await call('GET', 'league', { cookie: b.cookie })).body.players[1]).toEqual({ nick: '연필 왕', points: 40 })
+  }, 30_000)
+
+  it('keeps leagues apart and forgets people who leave or delete the account', async () => {
+    const a = await join('ann_1', 'Ann', { '2025-12-30': 200 })
+    const b = await join('bob_1', 'Bob', {})
+    expect(a.reply.body).toMatchObject({ tier: 2, players: [{ nick: 'Ann' }] })
+    expect(b.reply.body.players).toHaveLength(1)
+    expect((await call('POST', 'league-leave', { cookie: a.cookie, body: {} })).body).toEqual({ joined: false })
+    expect((await call('GET', 'league', { cookie: a.cookie })).body).toEqual({ joined: false })
+    await call('POST', 'remove', { cookie: b.cookie, body: { password: 'correct horse' } })
+    expect((await call('GET', 'league', { cookie: b.cookie })).status).toBe(401)
+  }, 30_000)
+
+  it('checks nicknames and needs an account', async () => {
+    const { cookie } = await join('ann_1', '', {})
+    for (const nick of ['a', 'x'.repeat(13), '<b>hi</b>', 'a  b', '', null]) expect((await call('POST', 'league', { cookie, body: { nick } })).body, nick).toEqual({ error: 'bad_nick' })
+    expect((await call('POST', 'league', { body: { nick: 'Ann' } })).status).toBe(401)
+  }, 30_000)
+})

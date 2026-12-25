@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
+import { SYNONYMS } from '../data/synonyms'
 import type { Word } from '../data/words'
 import { react } from '../lib/fx'
-import { answerSentence, answerWord } from '../lib/progress'
+import { canListen } from '../lib/listen'
+import { answerSentence, answerWord, sentenceKey } from '../lib/progress'
 import { choicesFor, splitExample } from '../lib/quiz'
 import { canSpeak, speak, useSpeakAfter } from '../lib/speech'
 import { getProgress, update } from '../lib/store'
@@ -9,11 +11,12 @@ import { Bookmark } from './Bookmark'
 import { Choice } from './Choice'
 import { Feedback } from './Feedback'
 import { SentenceBuilder } from './SentenceBuilder'
+import { SayInput } from './SayInput'
 import { SpeakInput } from './SpeakInput'
 import { CopyPractice, SpellInput } from './SpellInput'
 import { NextButton, Ruled, Speaker } from './ui'
 
-export type Kind = 'en-ko' | 'ko-en' | 'cloze' | 'spell' | 'listen' | 'order' | 'hear' | 'speak'
+export type Kind = 'en-ko' | 'ko-en' | 'cloze' | 'spell' | 'listen' | 'order' | 'hear' | 'speak' | 'say'
 
 /** Recognise it, then recall it, then spell it. */
 export const kindForLevel = (level: number): Kind => (level === 0 ? 'en-ko' : level === 1 ? 'ko-en' : 'spell')
@@ -27,6 +30,14 @@ const ASK: Record<Kind, string> = {
   order: '영어 문장을 만들어 보세요',
   hear: '듣고 문장을 만들어 보세요',
   speak: '소리 내어 읽어 보세요',
+  say: '영어로 말해 보세요',
+}
+
+/** The kind that works here and now: not every browser can speak or listen. */
+function playable(asked: Kind, voice: boolean, choose: boolean): Kind {
+  if (asked === 'hear' && !canSpeak) return 'order'
+  if (asked === 'say' || (asked === 'ko-en' && voice)) return canListen && !choose ? 'say' : 'ko-en'
+  return asked
 }
 
 /**
@@ -43,8 +54,9 @@ export function WordQuestion({ word, kind: asked, pool, copy, retry, onNext }: {
   retry?: boolean
   onNext: (ok: boolean, again?: boolean) => void
 }) {
-  // Without a voice there is nothing to hear, so show the Korean sentence instead.
-  const kind = asked === 'hear' && !canSpeak ? 'order' : asked
+  const [choose, setChoose] = useState(false)
+  const [voice] = useState(() => getProgress().settings.voice)
+  const kind = playable(asked, voice, choose)
   const builds = kind === 'order' || kind === 'hear'
   const [ok, setOk] = useState<boolean | null>(null)
   const [combo, setCombo] = useState(0)
@@ -54,6 +66,7 @@ export function WordQuestion({ word, kind: asked, pool, copy, retry, onNext }: {
   )
   const [before, blank, after] = splitExample(word)
   const typed = kind === 'spell' || kind === 'listen'
+  const aboutSentence = builds || kind === 'speak' || kind === 'cloze'
 
   useEffect(() => {
     if (kind === 'hear') speak(word.ex)
@@ -91,7 +104,7 @@ export function WordQuestion({ word, kind: asked, pool, copy, retry, onNext }: {
           <p className="meaning small">{word.ko}</p>
         </div>
       )}
-      {(kind === 'ko-en' || kind === 'spell') && <p className="meaning">{word.ko}</p>}
+      {(kind === 'ko-en' || kind === 'spell' || kind === 'say') && <p className="meaning">{word.ko}</p>}
       {kind === 'cloze' && (
         <div className="prompt column">
           <p className="sentence" lang="en">
@@ -117,10 +130,12 @@ export function WordQuestion({ word, kind: asked, pool, copy, retry, onNext }: {
           <SpeakInput sentence={word.ex} onDone={() => onAnswer(true)} onSkip={() => onNext(false, false)} />
           <p className="sub center">{word.exKo}</p>
         </>
+      ) : kind === 'say' ? (
+        <SayInput word={word.en} onAnswer={onAnswer} other={{ label: '보기로 답하기', onClick: () => setChoose(true) }} />
       ) : builds ? (
         <SentenceBuilder sentence={word.ex} onAnswer={onAnswer} />
       ) : (
-        <Choice options={options} answer={word.en} lang={kind === 'en-ko' ? 'ko' : 'en'} onAnswer={onAnswer} />
+        <Choice options={options} answer={word.en} near={kind === 'cloze' ? undefined : SYNONYMS[word.en]} lang={kind === 'en-ko' ? 'ko' : 'en'} onAnswer={onAnswer} />
       )}
 
       {ok !== null && (
@@ -136,13 +151,14 @@ export function WordQuestion({ word, kind: asked, pool, copy, retry, onNext }: {
             )
           }
         >
-          {!builds && kind !== 'cloze' && kind !== 'speak' && (
+          {kind === 'say' && <p className="answer-line" lang="en">{word.en}</p>}
+          {!aboutSentence && (
             <p className="example">
               <span lang="en">{word.ex}</span>
               <span className="sub">{word.exKo}</span>
             </p>
           )}
-          <Bookmark word={word.en} label />
+          {aboutSentence ? <Bookmark word={sentenceKey(word)} name={word.ex} label /> : <Bookmark word={word.en} label />}
         </Feedback>
       )}
     </section>

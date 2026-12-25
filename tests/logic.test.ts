@@ -2,12 +2,15 @@ import { PURPOSES, purposeUnits, unitsOf } from '../src/data/purposes'
 import { studyOrder } from '../src/lib/pick'
 import { describe, expect, it } from 'vitest'
 import { LESSONS } from '../src/data/grammar'
+import { SENTENCES } from '../src/data/sentences'
 import { LEVELS } from '../src/data/levels'
 import { CORE_UNITS, UNITS, WORDS, type Word } from '../src/data/words'
-import { grade, gradeSpeech, hasHangul } from '../src/lib/grade'
+import { BADGES, bestStreak, buy, claim, gems, ITEMS, wear, worn } from '../src/lib/goals'
+import { board, standing, weekDays, weekPoints } from '../src/lib/league'
+import { adviceFor, checkNeeds, grade, gradeSpeech, hasHangul, saidWord, synonymIn } from '../src/lib/grade'
 import {
-  answerGrammar, answerSentence, answerWord, dueWords, emptyProgress, isStarred, mergeProgress, missedGrammar, missedWords, parseProgress, retryCount, setSettings,
-  streak, toggleStar, unitStats, wordState,
+  answerGrammar, answerSentence, answerWord, dueWords, emptyProgress, isStarred, mergeProgress, missedGrammar, missedWords, parseProgress, retryCount, setSettings, starredWords,
+  answerSound, missedSentences, sentenceKey, starredSentences, streak, toggleStar, vocabulary, unitStats, wordState,
 } from '../src/lib/progress'
 import { choicesFor, scramble } from '../src/lib/quiz'
 
@@ -244,5 +247,128 @@ describe('speaking', () => {
   })
   it('recognises every example sentence', () => {
     for (const w of WORDS) expect(gradeSpeech([w.ex.toLowerCase().replace(/[.,!?]/g, '')], w.ex), w.ex).toMatchObject({ ok: true })
+  })
+})
+
+describe('sentences without a word', () => {
+  it('are reviewed after a mistake and can be saved', () => {
+    const [s] = SENTENCES
+    let p = answerSentence(emptyProgress(), s.en, false, NOW)
+    expect(missedSentences(p)).toEqual([s])
+    p = answerSentence(toggleStar(toggleStar(p, sentenceKey(s), NOW), sentenceKey(WORDS[0]), NOW), s.en, true, NOW)
+    expect(missedSentences(p)).toEqual([])
+    expect(starredSentences(p)).toEqual([WORDS[0], s])
+    expect(starredWords(p)).toEqual([])
+  })
+})
+
+describe('free answers', () => {
+  const need = [{ label: 'ask', any: ['can i', 'i would like'] }, { label: 'coffee', any: ['coffee'] }]
+  it('accept different wordings and name what is missing', () => {
+    for (const a of ['Can I have a coffee, please?', "I'd like a coffee"]) expect(checkNeeds(a, need).every((x) => x.ok), a).toBe(true)
+    expect(checkNeeds('Coffeepot', need).map((x) => x.ok)).toEqual([false, false])
+    expect(checkNeeds('A coffee.', need).map((x) => x.ok)).toEqual([false, true])
+  })
+  it('give advice only where it helps', () => {
+    expect(adviceFor('I would like a coffee.', false)).toEqual([])
+    expect(adviceFor('hot please', true)).toEqual([])
+    expect(adviceFor('i want coffee', false)).toHaveLength(2)
+  })
+  it('hear a word and its homophones, but not a neighbour sound', () => {
+    expect(saidWord(['write'], 'right')).toBe(true)
+    expect(saidWord(['the light'], 'light')).toBe(true)
+    expect(saidWord(['light', 'lights'], 'right')).toBe(false)
+  })
+})
+
+describe('right meaning, other word', () => {
+  it('recognises a synonym but not a misspelled or unrelated word', () => {
+    expect(synonymIn(['Large.'], 'big')).toBe('large')
+    expect(synonymIn(['to purchase'], 'buy')).toBe('purchase')
+    for (const x of ['lagre', 'small', 'bigg', '']) expect(synonymIn([x], 'big'), x).toBeUndefined()
+    expect(synonymIn(['anything'], 'water')).toBeUndefined()
+  })
+})
+
+describe('gems and rewards', () => {
+  const study = (days: number, n: number) => {
+    const p = emptyProgress()
+    for (let i = 0; i < days; i++) p.days[`2026-02-${String(i + 1).padStart(2, '0')}`] = n
+    return p
+  }
+  it('come from studying and can be spent once', () => {
+    let p = study(2, 20)
+    expect(gems(p)).toBe(28)
+    const [ribbon] = ITEMS
+    expect(buy(p, ribbon)).toBe(p)
+    p = study(3, 20)
+    p = buy(p, ribbon, NOW)
+    expect([gems(p), worn(p)]).toEqual([12, [ribbon]])
+    expect(buy(p, ribbon, NOW)).toBe(p)
+    expect(worn(wear(p, ribbon))).toEqual([])
+  })
+  it('rewards are paid only when earned, and once', () => {
+    const [three, seven] = BADGES
+    const p = study(3, 1)
+    expect(bestStreak(p)).toBe(3)
+    const paid = claim(p, three, NOW)
+    expect(gems(paid)).toBe(three.reward)
+    expect(claim(paid, three, NOW)).toBe(paid)
+    expect(claim(paid, seven, NOW)).toBe(paid)
+  })
+  it('survive saving and merging', () => {
+    const p = answerSound(claim(study(3, 20), BADGES[0], NOW), 'r-l', true, NOW)
+    expect(parseProgress(JSON.parse(JSON.stringify(p)))).toEqual(p)
+    const m = mergeProgress(p, buy(study(3, 20), ITEMS[0], NOW))
+    expect(Object.keys(m.got).sort()).toEqual(['badge/streak3', 'item/ribbon'])
+    expect(m.sounds).toEqual({ 'r-l': { ok: 1, no: 0 } })
+  })
+  it('can all be reached, with unique ids', () => {
+    expect(new Set([...BADGES, ...ITEMS].map((x) => x.id)).size).toBe(BADGES.length + ITEMS.length)
+  })
+})
+
+describe('league', () => {
+  it('counts Monday to Sunday', () => {
+    expect(weekDays('2026-01-11')).toEqual(weekDays('2026-01-05'))
+    expect([weekDays('2026-01-11')[0], weekDays('2026-01-11')[6]]).toEqual(['2026-01-05', '2026-01-11'])
+    expect(weekDays('2026-01-05', 1)[0]).toBe('2025-12-29')
+  })
+  it('ignores nonsense from strangers', () => {
+    const keys = ['2026-01-05', '2026-01-06', '2026-01-07', '2026-01-08']
+    expect(weekPoints({ [keys[0]]: 1e9, [keys[1]]: 'x', [keys[2]]: -5, [keys[3]]: 7 }, keys)).toBe(307)
+    expect(weekPoints(null, keys)).toBe(0)
+  })
+  it('puts people into the league that last week earned', () => {
+    expect(standing({ '2025-12-30': 60, '2026-01-06': 9 }, '2026-01-07')).toEqual({ week: '2026-01-05', tier: 1, points: 9 })
+  })
+  it('fills the board with labelled computers that only ever gain points', () => {
+    const at = (x: number) => board([{ nick: 'me', points: 5, me: true }], '2026-01-05', 0, x)
+    expect(at(0.5)).toEqual(at(0.5))
+    expect(at(0.5)).toHaveLength(10)
+    expect(at(0.5).filter((x) => x.computer)).toHaveLength(9)
+    for (const x of at(0.4)) expect(at(0.9).find((y) => y.nick === x.nick)!.points).toBeGreaterThanOrEqual(x.points)
+  })
+})
+
+describe('long-term review', () => {
+  it('goes up to a year', () => {
+    let p = emptyProgress()
+    let now = NOW
+    const gaps = []
+    p = answerWord(answerWord(p, 'water', true, 'spell', now), 'water', true, 'spell', now)
+    for (let i = 0; i < 9; i++) {
+      p = answerWord(p, 'water', true, 'spell', now)
+      gaps.push(Math.round((p.words.water.due! - now) / DAY))
+      now = p.words.water.due!
+    }
+    expect(gaps).toEqual([1, 3, 7, 14, 30, 90, 180, 365, 365])
+    expect(parseProgress(p)!.words.water).toEqual(p.words.water)
+  })
+  it('grades the vocabulary by what is learned', () => {
+    const p = emptyProgress()
+    expect(vocabulary(p).grade).toBe(0)
+    for (const u of UNITS.filter((x) => x.level === 1)) for (const w of u.words) p.words[w.en] = { level: 3, ok: 1, no: 0, last: 0 }
+    expect(vocabulary(p).grade).toBe(1)
   })
 })
