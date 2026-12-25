@@ -1,14 +1,13 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { LevelPicker } from '../components/LevelPicker'
-import { Choice } from '../components/Choice'
-import { SpellInput } from '../components/SpellInput'
-import { Bar, NextButton, Speaker, StudyShell } from '../components/ui'
+import { Star } from '../components/Feedback'
+import { GrammarQuestion } from '../components/GrammarQuestion'
+import { Row } from '../components/UnitList'
+import { Ring, Speaker, StudyShell } from '../components/ui'
 import { levelByNumber } from '../data/levels'
-import { fillBlank, LESSONS, type GrammarQ, type Lesson } from '../data/grammar'
-import { answerGrammar, lessonStats } from '../lib/progress'
-import { shuffle } from '../lib/quiz'
-import { speak } from '../lib/speech'
-import { getProgress, update, useProgress } from '../lib/store'
+import { LESSONS, type Lesson } from '../data/grammar'
+import { lessonStats } from '../lib/progress'
+import { getProgress, useProgress } from '../lib/store'
 
 export function GrammarList() {
   const p = useProgress()
@@ -20,18 +19,7 @@ export function GrammarList() {
       <ol className="list">
         {levelByNumber(p.settings.level).lessons.map((l, i) => {
           const s = lessonStats(p, l.id, l.questions.length)
-          return (
-            <li key={l.id}>
-              <a href={`#/grammar/${l.id}`}>
-                <span className="no">{i + 1}</span>
-                <span className="name">{l.title}</span>
-                <span className="state">
-                  {s.right === s.total ? <span className="good">완료</span> : `${s.right} / ${s.total}`}
-                  <Bar value={(s.right / s.total) * 100} label={`${l.title} 진도`} />
-                </span>
-              </a>
-            </li>
-          )
+          return <Row key={l.id} href={`#/grammar/${l.id}`} no={i + 1} title={l.title} done={s.right} total={s.total} pct={(s.right / s.total) * 100} />
         })}
       </ol>
     </>
@@ -123,15 +111,22 @@ export function GrammarQuiz({ lesson }: { lesson: Lesson }) {
       {index !== undefined ? (
         <GrammarQuestion
           key={`${round}-${pos}`}
-          item={lesson.questions[index]}
-          onAnswer={(ok) => update((p) => answerGrammar(p, lesson.id, index, ok))}
+          lesson={lesson}
+          index={index}
           onNext={() => setPos(pos + 1)}
         />
       ) : (
         <section className="done">
-          <p className="big">
-            {s.total}문제 중 {s.right}문제를 맞혔어요.
-          </p>
+          <Ring value={(s.right / s.total) * 100} size={148} label="맞힌 비율">
+            <b>{s.right}</b>
+            <span>/ {s.total}</span>
+          </Ring>
+          <p className="big">{s.right === s.total ? '이 강을 끝냈어요!' : `${s.total}문제 중 ${s.right}문제를 맞혔어요`}</p>
+          {s.right < s.total && (
+            <p className="again">
+              <Star /> 틀린 문제는 복습에도 담아 뒀어요
+            </p>
+          )}
           {s.right < s.total ? (
             <button
               type="button"
@@ -157,46 +152,5 @@ export function GrammarQuiz({ lesson }: { lesson: Lesson }) {
         </section>
       )}
     </StudyShell>
-  )
-}
-
-function GrammarQuestion({ item, onAnswer, onNext }: { item: GrammarQ; onAnswer: (ok: boolean) => void; onNext: () => void }) {
-  const [ok, setOk] = useState<boolean | null>(null)
-  const options = useMemo(() => shuffle(item.options ?? []).map((o) => ({ key: o, label: o })), [item])
-  const [before, after] = item.q.split('___')
-
-  const answer = (right: boolean) => {
-    setOk(right)
-    onAnswer(right)
-    if (getProgress().settings.sound) speak(fillBlank(item.q, item.a))
-  }
-
-  return (
-    <section className="question">
-      <h2 className="ask">{item.options ? '빈칸에 맞는 말을 고르세요' : '빈칸에 맞는 말을 쓰세요'}</h2>
-      <div className="prompt column">
-        <p className="sentence" lang="en">
-          {before}
-          <span className={ok === null ? 'gap' : 'gap filled'}>{ok === null ? '\u00a0' : item.a}</span>
-          {after}
-        </p>
-        <p className="sub">{item.ko}</p>
-        {item.hint && <p className="hint">{item.hint}</p>}
-      </div>
-      {item.options ? (
-        <Choice options={options} answer={item.a} lang="en" onAnswer={answer} />
-      ) : (
-        <SpellInput answer={item.a} alt={item.alt} onAnswer={answer} />
-      )}
-      {ok !== null && (
-        <div className="feedback">
-          <div role="status">
-            <p className={ok ? 'verdict good' : 'verdict bad'}>{ok ? '맞았어요!' : '아쉬워요. 정답을 확인해 보세요.'}</p>
-            <p>{item.why}</p>
-          </div>
-          <NextButton onClick={onNext} />
-        </div>
-      )}
-    </section>
   )
 }

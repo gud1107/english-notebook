@@ -6,6 +6,7 @@ import { CORE_UNITS, WORDS } from '../data/words.js'
 /**
  * @typedef {object} Known The part of the saved progress that matters here
  * @property {Record<string, { level: number, due?: number, miss?: boolean }>} [words]
+ * @property {Record<string, number>} [stars]
  * @property {{ level?: number, purposes?: string[] }} [settings]
  */
 
@@ -32,11 +33,17 @@ const levelOf = (progress) => progress?.settings?.level ?? 1
 /** @param {unknown} ids @param {number} level */
 const wordsFor = (ids, level) => purposeUnits(ids, level).flatMap((u) => u.words)
 
+/** The learner's own word list first, then the chosen purposes. @param {Known | null | undefined} progress */
+const purposeWords = (progress) => [
+  ...starred(progress),
+  ...wordsFor(progress?.settings?.purposes, levelOf(progress)),
+]
+
 /** @param {Known | null | undefined} progress */
-const purposeWords = (progress) => wordsFor(progress?.settings?.purposes, levelOf(progress))
+const starred = (progress) => WORDS.filter((w) => (progress?.stars?.[w.en] ?? 0) > 0)
 
 /**
- * Lets words of the chosen purposes come up more often. The order within both kinds is kept.
+ * Lets saved words and words of the chosen purposes come up more often. The order within both kinds is kept.
  * @param {Word[]} words @param {Known | null | undefined} progress @returns {Word[]}
  */
 export function favorPurposes(words, progress) {
@@ -64,7 +71,7 @@ export function studyOrder(progress, now) {
     WORDS.filter((w) => known[w.en]?.miss),
     WORDS.filter((w) => known[w.en]?.level >= LEARNED && (known[w.en].due ?? 0) <= now),
     pool.filter((w) => known[w.en]?.level < LEARNED),
-    [...validPurposes(progress?.settings?.purposes).flatMap((x) => fresh(wordsFor([x.id], level))), ...fresh(course)],
+    [...fresh(starred(progress)), ...validPurposes(progress?.settings?.purposes).flatMap((x) => fresh(wordsFor([x.id], level))), ...fresh(course)],
   ].flatMap(shuffle)
   // Learned words that are not due yet only fill up what is left.
   return [...new Set([...favorPurposes([...new Set(useful)], progress), ...favorPurposes(shuffle(pool), progress)])]

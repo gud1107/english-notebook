@@ -1,10 +1,11 @@
 import { chooseLevel, LevelPicker } from '../components/LevelPicker'
-import { Bar, Ruled, Speaker } from '../components/ui'
+import { Star } from '../components/Feedback'
+import { Ring, Ruled, Speaker } from '../components/ui'
 import { UnitList } from '../components/UnitList'
 import { LEVELS, levelByNumber } from '../data/levels'
 import { purposeUnits, validPurposes } from '../data/purposes'
 import type { Unit } from '../data/words'
-import { dayKey, dueWords, LEARNED, levelStats, streak, unitStats, wordState } from '../lib/progress'
+import { dayKey, dueWords, LEARNED, levelStats, retryCount, streak, unitStats, wordState } from '../lib/progress'
 import { useProgress } from '../lib/store'
 
 /** Purposes can cover many units. Home shows the next few. */
@@ -19,16 +20,18 @@ export function Home() {
   const nextUnits = purposeUnits(p.settings.purposes, level.n).filter(open)
   const unit = nextUnits[0] ?? level.units.find(open)
   const word = unit?.words.find((w) => wordState(p, w.en).level < LEARNED)
+  const retry = retryCount(p)
   const due = dueWords(p).length
+  const { goal } = p.settings
   const today = p.days[dayKey(Date.now())] ?? 0
-  const days = streak(p)
   const started = Object.keys(p.days).length > 0
 
   return (
     <>
-      <section className="hero">
+      <section className="hero panel">
         {unit && word ? (
           <>
+            <p className="sub">{unit.title}</p>
             <div className="hero-word">
               <Ruled>{word.en}</Ruled>
               <Speaker text={word.en} />
@@ -37,7 +40,6 @@ export function Home() {
             <a className="btn primary" href={`#/unit/${unit.id}/learn`}>
               {started ? '이어서 학습하기' : '첫 단어부터 시작하기'}
             </a>
-            <p className="sub">{unit.title}</p>
           </>
         ) : (
           <>
@@ -58,35 +60,58 @@ export function Home() {
         )}
       </section>
 
-      <section className="today" aria-label="오늘의 진도">
-        <div>
-          <p>
-            오늘 <b>{today}</b> / {p.settings.goal}문제
-            {today >= p.settings.goal && <span className="good"> 목표를 채웠어요</span>}
-          </p>
-          <Bar value={(today / p.settings.goal) * 100} label="오늘 목표" />
-        </div>
-        <p>
-          연속 <b>{days}</b>일
+      <section className="today panel" aria-label="오늘의 진도">
+        <Ring value={(today / goal) * 100} size={76} label="오늘 목표">
+          <b>{today}</b>
+        </Ring>
+        <p className="today-goal">
+          <b>{today >= goal ? '오늘 목표를 채웠어요' : `오늘 ${goal - today}문제 남았어요`}</b>
+          <span className="sub">하루 목표 {goal}문제</span>
         </p>
-        <p>
-          익힌 단어 <b>{stats.learned}</b> / {stats.words}
-        </p>
+        <dl>
+          <div>
+            <dt>연속 공부</dt>
+            <dd>{streak(p)}일</dd>
+          </div>
+          <div>
+            <dt>레벨 {level.n} 단어</dt>
+            <dd>
+              {stats.learned}
+              <small> / {stats.words}</small>
+            </dd>
+          </div>
+        </dl>
       </section>
 
-      {due > 0 && (
+      {retry + due > 0 && (
         <a className="due" href="#/review">
-          잊어버리기 전에 다시 볼 단어가 <b>{due}개</b> 있어요
+          <Star />
+          <span>
+            {retry > 0 && (
+              <>
+                다시 연습할 문제 <b>{retry}개</b>
+              </>
+            )}
+            {retry > 0 && due > 0 && ', '}
+            {due > 0 && (
+              <>
+                잊기 전에 볼 단어 <b>{due}개</b>
+              </>
+            )}
+          </span>
+          <span className="go">복습하기</span>
         </a>
       )}
 
-      <LevelPicker />
-      <a className="purpose-link" href="#/purposes">
-        <span>
-          공부 목적 <b>{purposes.length ? purposes.map((x) => x.name).join(', ') : '아직 고르지 않았어요'}</b>
-        </span>
-        <span className="go">{purposes.length ? '바꾸기' : '고르기'}</span>
-      </a>
+      <section className="choose panel">
+        <LevelPicker />
+        <a className="purpose-link" href="#/purposes">
+          <span>
+            공부 목적 <b>{purposes.length ? purposes.map((x) => x.name).join(', ') : '아직 고르지 않았어요'}</b>
+          </span>
+          <span className="go">{purposes.length ? '바꾸기' : '고르기'}</span>
+        </a>
+      </section>
 
       {purposes.length > 0 && (
         <>

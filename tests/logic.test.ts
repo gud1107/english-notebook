@@ -3,11 +3,11 @@ import { studyOrder } from '../src/lib/pick'
 import { describe, expect, it } from 'vitest'
 import { LESSONS } from '../src/data/grammar'
 import { LEVELS } from '../src/data/levels'
-import { CORE_UNITS, UNITS, type Word } from '../src/data/words'
-import { grade, hasHangul } from '../src/lib/grade'
+import { CORE_UNITS, UNITS, WORDS, type Word } from '../src/data/words'
+import { grade, gradeSpeech, hasHangul } from '../src/lib/grade'
 import {
-  answerGrammar, answerWord, dueWords, emptyProgress, mergeProgress, missedWords, parseProgress, setSettings,
-  streak, unitStats, wordState,
+  answerGrammar, answerSentence, answerWord, dueWords, emptyProgress, isStarred, mergeProgress, missedGrammar, missedWords, parseProgress, retryCount, setSettings,
+  streak, toggleStar, unitStats, wordState,
 } from '../src/lib/progress'
 import { choicesFor, scramble } from '../src/lib/quiz'
 
@@ -190,5 +190,59 @@ describe('study purposes', () => {
     const p = setSettings(emptyProgress(), { purposes: ['toeic', 'nope'] })
     expect(parseProgress(JSON.parse(JSON.stringify(p)))!.settings.purposes).toEqual(['toeic'])
     expect(parseProgress({ ...emptyProgress(), settings: { level: 2, purposes: 'x' } })!.settings.purposes).toEqual([])
+  })
+})
+
+describe('practise again', () => {
+  it('keeps a mistake marked until it is right at the first try', () => {
+    let p = answerWord(emptyProgress(), 'cat', false, 'choice', NOW)
+    p = answerWord(p, 'cat', true, 'choice', NOW, true)
+    expect(missedWords(p).map((w) => w.en)).toEqual(['cat'])
+    expect(missedWords(answerWord(p, 'cat', true, 'choice', NOW))).toEqual([])
+  })
+  it('does the same for sentences and grammar', () => {
+    let p = answerSentence(emptyProgress(), 'cat', false, NOW)
+    p = answerGrammar(p, 'g02', 3, false, NOW)
+    p = answerGrammar(answerSentence(p, 'cat', true, NOW, true), 'g02', 3, true, NOW, true)
+    expect(retryCount(p)).toBe(2)
+    expect(missedGrammar(p).map((x) => [x.lesson.id, x.index])).toEqual([['g02', 3]])
+    p = answerGrammar(answerSentence(p, 'cat', true, NOW), 'g02', 3, true, NOW)
+    expect(retryCount(p)).toBe(0)
+  })
+  it('does not mark a word that was only repeated', () => {
+    expect(retryCount(answerWord(emptyProgress(), 'cat', true, 'choice', NOW, true))).toBe(0)
+  })
+})
+
+describe('own word list', () => {
+  it('asks saved words more often, even from another level', () => {
+    const p = toggleStar(emptyProgress(), 'hypothesis', NOW)
+    const first = Array.from({ length: 300 }, () => studyOrder(p, NOW)[0].en)
+    expect(first.filter((w) => w === 'hypothesis').length / 300).toBeGreaterThan(0.55)
+  })
+  it('keeps the latest choice when devices are merged', () => {
+    const on = toggleStar(emptyProgress(), 'cat', NOW)
+    const off = toggleStar(on, 'cat', NOW + 1)
+    for (const m of [mergeProgress(on, off), mergeProgress(off, on)]) expect(isStarred(m, 'cat')).toBe(false)
+    expect(isStarred(parseProgress(JSON.parse(JSON.stringify(on)))!, 'cat')).toBe(true)
+  })
+})
+
+describe('speaking', () => {
+  it('accepts other ways to write the same speech', () => {
+    expect(gradeSpeech(["I'm not tired"], 'No, I am not tired.').ok).toBe(true)
+    expect(gradeSpeech(['the grocery store opens at 9'], 'The grocery store opens at nine.')).toMatchObject({ ok: true })
+    expect(gradeSpeech(['we can not assume that the answer is correct'], 'We cannot assume that the answer is correct.').words.every((w) => w.ok)).toBe(true)
+  })
+  it('uses the best guess and shows the missing words', () => {
+    const r = gradeSpeech(['something else', 'she is my friend'], 'She is my best friend.')
+    expect(r.ok).toBe(true)
+    expect(r.words.filter((w) => !w.ok).map((w) => w.ch)).toEqual(['best'])
+  })
+  it('rejects other sentences and silence', () => {
+    for (const x of [[], [''], ['good morning'], ['she is']]) expect(gradeSpeech(x, 'She is my best friend.').ok).toBe(false)
+  })
+  it('recognises every example sentence', () => {
+    for (const w of WORDS) expect(gradeSpeech([w.ex.toLowerCase().replace(/[.,!?]/g, '')], w.ex), w.ex).toMatchObject({ ok: true })
   })
 })

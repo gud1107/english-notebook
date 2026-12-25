@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react'
+import { resetCombo } from '../lib/fx'
 import type { Mark } from '../lib/grade'
 import { canSpeak, speak } from '../lib/speech'
 
@@ -29,6 +30,20 @@ export function Bar({ value, label }: { value: number; label: string }) {
   )
 }
 
+/** Round progress with something in the middle. */
+export function Ring({ value, size, label, children }: { value: number; size: number; label: string; children?: ReactNode }) {
+  const pct = Math.min(100, Math.max(0, value))
+  return (
+    <span className="ring" style={{ width: size, height: size }} role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}>
+      <svg viewBox="0 0 40 40" aria-hidden="true">
+        <circle cx="20" cy="20" r="17.500" />
+        {pct > 0 && <circle className={pct === 100 ? 'fill full' : 'fill'} cx="20" cy="20" r="17.500" pathLength="100" strokeDasharray={`${pct} 100`} />}
+      </svg>
+      <span className="ring-in">{children}</span>
+    </span>
+  )
+}
+
 export const Letters = ({ marks, bad }: { marks: Mark[]; bad: 'extra' | 'missing' }) => (
   <span lang="en">
     {marks.map((m, i) => (
@@ -51,6 +66,7 @@ export function StudyShell({ back, title, done, total, pct = total ? (done / tot
   useEffect(() => {
     // Braces matter: newer browsers return a promise here, which React would treat as a cleanup.
     window.scrollTo(0, 0)
+    resetCombo()
   }, [])
   return (
     <div className="study">

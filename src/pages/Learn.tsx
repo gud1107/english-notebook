@@ -1,14 +1,12 @@
 import { useState } from 'react'
 import { NextButton, Ruled, Speaker, StudyShell } from '../components/ui'
-import { WordQuestion, type Kind } from '../components/WordQuestion'
+import { kindForLevel, WordQuestion, type Kind } from '../components/WordQuestion'
 import type { Unit, Word } from '../data/words'
 import { LEARNED, seeWord, unitStats, wordState } from '../lib/progress'
 import { getProgress, update, useProgress } from '../lib/store'
 
 /** How many words are in play at once, so beginners are not flooded. */
 const WINDOW = 4
-
-const kindFor = (level: number): Kind => (level === 0 ? 'en-ko' : level === 1 ? 'ko-en' : 'spell')
 
 /** Words that are not learned yet. Built from saved data, so a session always resumes. */
 const remaining = (unit: Unit) => unit.words.filter((w) => wordState(getProgress(), w.en).level < LEARNED)
@@ -17,18 +15,21 @@ export function Learn({ unit }: { unit: Unit }) {
   const p = useProgress()
   const [queue, setQueue] = useState(() => remaining(unit))
   const [turn, setTurn] = useState(0)
+  /** Words missed in this session stay marked for review even when they are right a minute later. */
+  const [missed, setMissed] = useState<string[]>([])
   // Fixed per turn: saving the answer changes the level while the feedback is still on screen.
-  const [kind, setKind] = useState<Kind>(() => (queue[0] ? kindFor(wordState(getProgress(), queue[0].en).level) : 'spell'))
+  const [kind, setKind] = useState<Kind>(() => (queue[0] ? kindForLevel(wordState(getProgress(), queue[0].en).level) : 'spell'))
   const back = `#/unit/${unit.id}`
   const s = unitStats(p, unit)
   const word = queue[0]
 
-  const next = () => {
+  const next = (ok: boolean) => {
     const [head, ...rest] = queue
+    if (!ok) setMissed([...missed, head.en])
     if (wordState(getProgress(), head.en).level < LEARNED) rest.splice(Math.min(WINDOW - 1, rest.length), 0, head)
     setQueue(rest)
     setTurn(turn + 1)
-    if (rest[0]) setKind(kindFor(wordState(getProgress(), rest[0].en).level))
+    if (rest[0]) setKind(kindForLevel(wordState(getProgress(), rest[0].en).level))
   }
 
   if (!word)
@@ -50,7 +51,7 @@ export function Learn({ unit }: { unit: Unit }) {
   return (
     <StudyShell back={back} title={`${unit.title} 학습`} done={s.learned} total={s.total} pct={s.pct}>
       {p.words[word.en] ? (
-        <WordQuestion key={turn} word={word} kind={kind} pool={unit.words} copy onNext={next} />
+        <WordQuestion key={turn} word={word} kind={kind} pool={unit.words} copy retry={missed.includes(word.en)} onNext={next} />
       ) : (
         <Intro key={word.en} word={word} pron={p.settings.pron} />
       )}

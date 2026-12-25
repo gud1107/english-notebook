@@ -22,6 +22,14 @@ export const SentenceSession = ({ unit }: { unit: Unit }) => (
   <WordRun title={`${unit.title} 문장 만들기`} back={`#/unit/${unit.id}`} makeSteps={stepsOf(unit, 'order')} pool={() => unit.words} />
 )
 
+export const HearSession = ({ unit }: { unit: Unit }) => (
+  <WordRun title={`${unit.title} 문장 듣기`} back={`#/unit/${unit.id}`} makeSteps={stepsOf(unit, 'hear')} pool={() => unit.words} />
+)
+
+export const SpeakSession = ({ unit }: { unit: Unit }) => (
+  <WordRun title={`${unit.title} 말하기`} back={`#/unit/${unit.id}`} makeSteps={stepsOf(unit, 'speak')} pool={() => unit.words} />
+)
+
 const TEST_KINDS: Kind[] = ['en-ko', 'en-ko', 'ko-en', 'ko-en', 'cloze', 'cloze', 'spell', 'spell', 'spell', 'spell']
 
 export const TestSession = ({ unit }: { unit: Unit }) => (

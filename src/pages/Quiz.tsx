@@ -1,4 +1,4 @@
-import type { Kind } from '../components/WordQuestion'
+import { kindForLevel } from '../components/WordQuestion'
 import { WordRun, type Step } from '../components/WordRun'
 import { UNITS, type Word } from '../data/words'
 import { studyOrder } from '../lib/pick'
@@ -9,10 +9,7 @@ const ROUTINE_LENGTH = 10
 
 const poolFor = (w: Word) => UNITS.find((u) => u.words.includes(w))!.words
 
-const kindFor = (w: Word): Kind => {
-  const { level } = wordState(getProgress(), w.en)
-  return level === 0 ? 'en-ko' : level === 1 ? 'ko-en' : 'spell'
-}
+const kindFor = (w: Word) => kindForLevel(wordState(getProgress(), w.en).level)
 
 const routineSteps = (): Step[] =>
   studyOrder(getProgress(), Date.now())

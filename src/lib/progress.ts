@@ -14,7 +14,13 @@ export interface WordState {
   last: number
   /** When a level 3+ word should be reviewed again. */
   due?: number
-  /** Answered wrong and not corrected since. */
+  /** Answered wrong: to be practised again until it is right at the first try. */
+  miss?: boolean
+}
+
+export interface SentenceState {
+  ok: number
+  no: number
   miss?: boolean
 }
 
@@ -28,12 +34,14 @@ export interface TestRecord {
 export interface Progress {
   v: 1
   words: Record<string, WordState>
-  sentences: Record<string, { ok: number; no: number }>
+  sentences: Record<string, SentenceState>
   /** lesson id → question index → last answer was right */
   grammar: Record<string, Record<string, boolean>>
   tests: TestRecord[]
   /** unit id → best matching time in ms */
   match: Record<string, number>
+  /** Own word list: word → when it was saved, or minus the time it was taken out (so that devices can agree). */
+  stars: Record<string, number>
   /** local date → number of answers */
   days: Record<string, number>
   settings: Settings
@@ -49,6 +57,8 @@ export interface Settings {
   goal: number
   pron: boolean
   sound: boolean
+  /** Sounds and vibration for right and wrong answers. */
+  fx: boolean
 }
 
 export { LEARNED }
@@ -63,8 +73,9 @@ export const emptyProgress = (): Progress => ({
   grammar: {},
   tests: [],
   match: {},
+  stars: {},
   days: {},
-  settings: { level: 1, purposes: [], goal: 20, pron: true, sound: true },
+  settings: { level: 1, purposes: [], goal: 20, pron: true, sound: true, fx: true },
   settingsAt: 0,
 })
 
@@ -115,24 +126,36 @@ function answerQuiz(w: WordState, ok: boolean, mode: 'choice' | 'spell', now: nu
   return next
 }
 
-/** ok/no totals and level for one answer about a word. */
-export function answerWord(p: Progress, id: string, ok: boolean, mode: Mode, now = Date.now()): Progress {
+/**
+ * ok/no totals and level for one answer about a word. `retry` = asked again right after a mistake:
+ * that is no proof of remembering it, so the word stays marked for next time.
+ */
+export function answerWord(p: Progress, id: string, ok: boolean, mode: Mode, now = Date.now(), retry = false): Progress {
   const w = wordState(p, id)
   const next = mode === 'card' ? answerCard(w, ok, now) : answerQuiz(w, ok, mode, now)
+  if (retry && w.miss) next.miss = true
   return countDay({ ...p, words: { ...p.words, [id]: next } }, now)
 }
 
-export function answerSentence(p: Progress, id: string, ok: boolean, now = Date.now()): Progress {
-  const s = p.sentences[id] ?? { ok: 0, no: 0 }
+export function answerSentence(p: Progress, id: string, ok: boolean, now = Date.now(), retry = false): Progress {
+  const s: SentenceState = p.sentences[id] ?? { ok: 0, no: 0 }
+  const miss = !ok || (retry && !!s.miss)
   return countDay(
-    { ...p, sentences: { ...p.sentences, [id]: { ok: s.ok + (ok ? 1 : 0), no: s.no + (ok ? 0 : 1) } } },
+    { ...p, sentences: { ...p.sentences, [id]: { ok: s.ok + (ok ? 1 : 0), no: s.no + (ok ? 0 : 1), miss } } },
     now,
   )
 }
 
-export function answerGrammar(p: Progress, lesson: string, q: number, ok: boolean, now = Date.now()): Progress {
-  return countDay({ ...p, grammar: { ...p.grammar, [lesson]: { ...p.grammar[lesson], [q]: ok } } }, now)
+export function answerGrammar(p: Progress, lesson: string, q: number, ok: boolean, now = Date.now(), retry = false): Progress {
+  return countDay({ ...p, grammar: { ...p.grammar, [lesson]: { ...p.grammar[lesson], [q]: ok && !retry } } }, now)
 }
+
+export const isStarred = (p: Progress, id: string) => p.stars[id] > 0
+
+export const toggleStar = (p: Progress, id: string, now = Date.now()): Progress => ({
+  ...p,
+  stars: { ...p.stars, [id]: isStarred(p, id) ? -now : now },
+})
 
 export const addTest = (p: Progress, r: TestRecord): Progress => ({ ...p, tests: [...p.tests, r].slice(-100) })
 
@@ -177,6 +200,16 @@ export const dueWords = (p: Progress, now = Date.now()) =>
   })
 
 export const missedWords = (p: Progress) => WORDS.filter((w) => p.words[w.en]?.miss)
+
+export const missedSentences = (p: Progress) => WORDS.filter((w) => p.sentences[w.en]?.miss)
+
+export const missedGrammar = (p: Progress) =>
+  LESSONS.flatMap((lesson) => lesson.questions.flatMap((_, index) => (p.grammar[lesson.id]?.[index] === false ? [{ lesson, index }] : [])))
+
+/** Everything marked "practise again". */
+export const retryCount = (p: Progress) => missedWords(p).length + missedSentences(p).length + missedGrammar(p).length
+
+export const starredWords = (p: Progress) => WORDS.filter((w) => isStarred(p, w.en))
 
 export const learnedCount = (p: Progress) => WORDS.filter((w) => wordState(p, w.en).level >= LEARNED).length
 
@@ -227,6 +260,7 @@ export function parseProgress(raw: unknown): Progress | null {
       (t) => isObj(t) && typeof t.unit === 'string' && num(t.at) && num(t.score) && num(t.total),
     ) as TestRecord[],
     match: numbers(raw.match),
+    stars: numbers(raw.stars),
     days: numbers(raw.days),
     settings: {
       level: num(s.level) && [1, 2, 3, 4].includes(s.level) ? s.level : base.settings.level,
@@ -234,12 +268,13 @@ export function parseProgress(raw: unknown): Progress | null {
       goal: num(s.goal) && s.goal > 0 ? s.goal : base.settings.goal,
       pron: typeof s.pron === 'boolean' ? s.pron : base.settings.pron,
       sound: typeof s.sound === 'boolean' ? s.sound : base.settings.sound,
+      fx: typeof s.fx === 'boolean' ? s.fx : base.settings.fx,
     },
     settingsAt: num(raw.settingsAt) ? raw.settingsAt : 0,
   }
 }
 
-export const isEmpty = (p: Progress) => Object.keys(p.days).length === 0 && Object.keys(p.words).length === 0
+export const isEmpty = (p: Progress) => [p.days, p.words, p.stars].every((x) => Object.keys(x).length === 0)
 
 function mergeBy<T>(a: Record<string, T>, b: Record<string, T>, pickOne: (x: T, y: T) => T): Record<string, T> {
   const out = { ...a }
@@ -262,6 +297,7 @@ export function mergeProgress(a: Progress, b: Progress): Progress {
     grammar: mergeBy(a.grammar, b.grammar, (x, y) => mergeBy(x, y, (m, n) => m || n)),
     tests: [...tests.values()].sort((x, y) => x.at - y.at).slice(-100),
     match: mergeBy(a.match, b.match, Math.min),
+    stars: mergeBy(a.stars, b.stars, (x, y) => (Math.abs(x) >= Math.abs(y) ? x : y)),
     days: mergeBy(a.days, b.days, Math.max),
     settings: newer.settings,
     settingsAt: newer.settingsAt,

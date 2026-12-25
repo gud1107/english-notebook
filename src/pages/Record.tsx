@@ -133,11 +133,15 @@ export function Record() {
         </label>
         <label>
           한글 발음 도움말 보기
-          <input type="checkbox" checked={p.settings.pron} onChange={(e) => setting({ pron: e.target.checked })} />
+          <input type="checkbox" role="switch" className="switch" checked={p.settings.pron} onChange={(e) => setting({ pron: e.target.checked })} />
         </label>
         <label>
           발음 자동으로 들려주기
-          <input type="checkbox" checked={p.settings.sound} onChange={(e) => setting({ sound: e.target.checked })} />
+          <input type="checkbox" role="switch" className="switch" checked={p.settings.sound} onChange={(e) => setting({ sound: e.target.checked })} />
+        </label>
+        <label>
+          정답·오답 효과음과 진동
+          <input type="checkbox" role="switch" className="switch" checked={p.settings.fx} onChange={(e) => setting({ fx: e.target.checked })} />
         </label>
       </div>
 

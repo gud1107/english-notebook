@@ -58,3 +58,50 @@ export function grade(input: string, answer: string, alt: string[] = []): Grade 
 
 /** True when the Korean keyboard is still on, which is not a spelling mistake. */
 export const hasHangul = (s: string) => /[\u1100-\u11ff\u3130-\u318f\uac00-\ud7a3]/.test(s)
+
+const NUMBERS = 'zero one two three four five six seven eight nine ten eleven twelve'.split(' ')
+
+/** Spoken words as comparable tokens: "I'm" = "I am", "9" = "nine". */
+const tokens = (s: string) =>
+  tidy(s)
+    .toLowerCase()
+    .replace(/\bcan(no|')t\b/g, 'can not')
+    .replace(/\bwon't\b/g, 'will not')
+    .replace(/n't\b/g, ' not')
+    .replace(/'m\b/g, ' am')
+    .replace(/'re\b/g, ' are')
+    .replace(/'ll\b/g, ' will')
+    .replace(/\b(it|that|he|she|what|where|who|there)'s\b/g, '$1 is')
+    .replace(/[^a-z0-9' ]/g, ' ')
+    .split(' ')
+    .filter(Boolean)
+    .map((t) => NUMBERS[Number(t)] ?? t)
+
+/** Speech recognition mishears small words, so most of the sentence is enough. */
+const SPOKEN_SHARE = 0.75
+
+/** Compares what the browser heard (several guesses) with the sentence, word by word. */
+export function gradeSpeech(heard: string[], sentence: string): { ok: boolean; words: Mark[] } {
+  const words = sentence.split(' ')
+  const target = words.flatMap((w, owner) => tokens(w).map((t) => ({ t, owner })))
+  let best: { hits: number; words: Mark[] } = { hits: -1, words: [] }
+  for (const guess of heard) {
+    const said = tokens(guess)
+    const lcs = Array.from({ length: target.length + 1 }, () => new Array<number>(said.length + 1).fill(0))
+    for (let i = target.length - 1; i >= 0; i--)
+      for (let j = said.length - 1; j >= 0; j--)
+        lcs[i][j] = target[i].t === said[j] ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1])
+    const missing = new Set<number>()
+    let i = 0
+    let j = 0
+    while (i < target.length) {
+      if (j < said.length && target[i].t === said[j]) {
+        i++
+        j++
+      } else if (j < said.length && lcs[i][j + 1] > lcs[i + 1][j]) j++
+      else missing.add(target[i++].owner)
+    }
+    if (lcs[0][0] > best.hits) best = { hits: lcs[0][0], words: words.map((ch, k) => ({ ch, ok: !missing.has(k) })) }
+  }
+  return { ok: best.hits / target.length >= SPOKEN_SHARE, words: best.words }
+}
