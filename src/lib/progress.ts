@@ -1,0 +1,204 @@
+import { LESSONS } from '../data/grammar'
+import { WORDS, type Unit } from '../data/words'
+
+export type Mode = 'card' | 'choice' | 'spell'
+
+export interface WordState {
+  /** 0 new, 1 familiar, 2 recognised, 3+ can spell it (each step waits longer). */
+  level: number
+  ok: number
+  no: number
+  last: number
+  /** When a level 3+ word should be reviewed again. */
+  due?: number
+  /** Answered wrong and not corrected since. */
+  miss?: boolean
+}
+
+export interface TestRecord {
+  unit: string
+  at: number
+  score: number
+  total: number
+}
+
+export interface Progress {
+  v: 1
+  words: Record<string, WordState>
+  sentences: Record<string, { ok: number; no: number }>
+  /** lesson id → question index → last answer was right */
+  grammar: Record<string, Record<string, boolean>>
+  tests: TestRecord[]
+  /** unit id → best matching time in ms */
+  match: Record<string, number>
+  /** local date → number of answers */
+  days: Record<string, number>
+  settings: { goal: number; pron: boolean; sound: boolean }
+}
+
+export const LEARNED = 3
+export const MAX_LEVEL = 7
+const DAY = 86_400_000
+const REVIEW_DAYS: Record<number, number> = { 3: 1, 4: 3, 5: 7, 6: 14, 7: 30 }
+
+export const emptyProgress = (): Progress => ({
+  v: 1,
+  words: {},
+  sentences: {},
+  grammar: {},
+  tests: [],
+  match: {},
+  days: {},
+  settings: { goal: 20, pron: true, sound: true },
+})
+
+export const dayKey = (t: number) => {
+  const d = new Date(t)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+const countDay = (p: Progress, now: number): Progress => {
+  const k = dayKey(now)
+  return { ...p, days: { ...p.days, [k]: (p.days[k] ?? 0) + 1 } }
+}
+
+export const wordState = (p: Progress, id: string): WordState =>
+  p.words[id] ?? { level: 0, ok: 0, no: 0, last: 0 }
+
+/** Remember that a new word has been introduced, so the intro is not repeated. */
+export const seeWord = (p: Progress, id: string, now = Date.now()): Progress =>
+  p.words[id] ? p : { ...p, words: { ...p.words, [id]: { ...wordState(p, id), last: now } } }
+
+/** Flashcards are self-reported: they never count as right or wrong answers. */
+function answerCard(w: WordState, ok: boolean, now: number): WordState {
+  if (ok) return { ...w, last: now, level: Math.max(1, w.level) }
+  return w.level >= LEARNED ? { ...w, last: now, level: 2, due: undefined } : { ...w, last: now }
+}
+
+function answerQuiz(w: WordState, ok: boolean, mode: 'choice' | 'spell', now: number): WordState {
+  if (!ok)
+    return {
+      ...w,
+      last: now,
+      no: w.no + 1,
+      level: w.level >= LEARNED ? 2 : Math.max(0, w.level - 1),
+      due: undefined,
+      miss: true,
+    }
+  const next: WordState = { ...w, last: now, ok: w.ok + 1, miss: false }
+  if (mode === 'choice') {
+    // Recognising a word does not prove that it can be spelled.
+    if (w.level < 2) next.level = w.level + 1
+    return next
+  }
+  const isDue = w.level >= LEARNED && (w.due ?? 0) <= now
+  if (w.level < LEARNED || isDue) {
+    next.level = Math.min(MAX_LEVEL, w.level + 1)
+    if (next.level >= LEARNED) next.due = now + REVIEW_DAYS[next.level] * DAY
+  }
+  return next
+}
+
+/** ok/no totals and level for one answer about a word. */
+export function answerWord(p: Progress, id: string, ok: boolean, mode: Mode, now = Date.now()): Progress {
+  const w = wordState(p, id)
+  const next = mode === 'card' ? answerCard(w, ok, now) : answerQuiz(w, ok, mode, now)
+  return countDay({ ...p, words: { ...p.words, [id]: next } }, now)
+}
+
+export function answerSentence(p: Progress, id: string, ok: boolean, now = Date.now()): Progress {
+  const s = p.sentences[id] ?? { ok: 0, no: 0 }
+  return countDay(
+    { ...p, sentences: { ...p.sentences, [id]: { ok: s.ok + (ok ? 1 : 0), no: s.no + (ok ? 0 : 1) } } },
+    now,
+  )
+}
+
+export function answerGrammar(p: Progress, lesson: string, q: number, ok: boolean, now = Date.now()): Progress {
+  return countDay({ ...p, grammar: { ...p.grammar, [lesson]: { ...p.grammar[lesson], [q]: ok } } }, now)
+}
+
+export const addTest = (p: Progress, r: TestRecord): Progress => ({ ...p, tests: [...p.tests, r].slice(-100) })
+
+export const addMatch = (p: Progress, unit: string, ms: number): Progress => ({
+  ...p,
+  match: { ...p.match, [unit]: Math.min(ms, p.match[unit] ?? Infinity) },
+})
+
+export function unitStats(p: Progress, u: Unit) {
+  const levels = u.words.map((w) => wordState(p, w.en).level)
+  const learned = levels.filter((l) => l >= LEARNED).length
+  const points = levels.reduce((s, l) => s + Math.min(l, LEARNED), 0)
+  return { learned, total: u.words.length, pct: Math.floor((points / (u.words.length * LEARNED)) * 100) }
+}
+
+export function lessonStats(p: Progress, id: string, total: number) {
+  const vals = Object.values(p.grammar[id] ?? {})
+  return { answered: vals.length, right: vals.filter(Boolean).length, total }
+}
+
+export const dueWords = (p: Progress, now = Date.now()) =>
+  WORDS.filter((w) => {
+    const s = p.words[w.en]
+    return !!s && s.level >= LEARNED && (s.due ?? 0) <= now
+  })
+
+export const missedWords = (p: Progress) => WORDS.filter((w) => p.words[w.en]?.miss)
+
+export const learnedCount = (p: Progress) => WORDS.filter((w) => wordState(p, w.en).level >= LEARNED).length
+
+export const grammarDone = (p: Progress) =>
+  LESSONS.filter((l) => lessonStats(p, l.id, l.questions.length).right === l.questions.length).length
+
+/** Share of right answers in percent, or null before the first answer. */
+export function accuracy(p: Progress): number | null {
+  const all = [...Object.values(p.words), ...Object.values(p.sentences)]
+  const ok = all.reduce((s, x) => s + x.ok, 0)
+  const total = ok + all.reduce((s, x) => s + x.no, 0)
+  return total ? Math.round((ok / total) * 100) : null
+}
+
+/** Consecutive study days. Today not started yet does not break the streak. */
+export function streak(p: Progress, now = Date.now()): number {
+  const d = new Date(now)
+  d.setHours(12, 0, 0, 0)
+  if (!p.days[dayKey(d.getTime())]) d.setDate(d.getDate() - 1)
+  let n = 0
+  while (p.days[dayKey(d.getTime())]) {
+    n++
+    d.setDate(d.getDate() - 1)
+  }
+  return n
+}
+
+const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x)
+const num = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x)
+
+const pick = <T>(x: unknown, valid: (v: Record<string, unknown>) => boolean): Record<string, T> =>
+  Object.fromEntries(Object.entries(isObj(x) ? x : {}).filter(([, v]) => isObj(v) && valid(v))) as Record<string, T>
+
+const numbers = (x: unknown) =>
+  Object.fromEntries(Object.entries(isObj(x) ? x : {}).filter(([, v]) => num(v))) as Record<string, number>
+
+/** Turn anything read from storage or a backup file into safe data. Null = not our data. */
+export function parseProgress(raw: unknown): Progress | null {
+  if (!isObj(raw) || raw.v !== 1 || !isObj(raw.words) || !isObj(raw.days)) return null
+  const base = emptyProgress()
+  const s = isObj(raw.settings) ? raw.settings : {}
+  return {
+    v: 1,
+    words: pick(raw.words, (w) => num(w.level) && w.level >= 0 && w.level <= MAX_LEVEL && num(w.ok) && num(w.no) && num(w.last)),
+    sentences: pick(raw.sentences, (x) => num(x.ok) && num(x.no)),
+    grammar: pick(raw.grammar, (g) => Object.values(g).every((v) => typeof v === 'boolean')),
+    tests: (Array.isArray(raw.tests) ? raw.tests : []).filter(
+      (t) => isObj(t) && typeof t.unit === 'string' && num(t.at) && num(t.score) && num(t.total),
+    ) as TestRecord[],
+    match: numbers(raw.match),
+    days: numbers(raw.days),
+    settings: {
+      goal: num(s.goal) && s.goal > 0 ? s.goal : base.settings.goal,
+      pron: typeof s.pron === 'boolean' ? s.pron : base.settings.pron,
+      sound: typeof s.sound === 'boolean' ? s.sound : base.settings.sound,
+    },
+  }
+}
