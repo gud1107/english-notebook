@@ -1,5 +1,7 @@
 import { Bookmark } from '../components/Bookmark'
 import { Bar, Speaker } from '../components/ui'
+import { UseNote } from '../components/UseNote'
+import { unitUse } from '../data/uses'
 import type { Unit } from '../data/words'
 import { LEARNED, unitStats, wordState } from '../lib/progress'
 import { useProgress } from '../lib/store'
@@ -30,6 +32,7 @@ export function UnitPage({ unit }: { unit: Unit }) {
         단어 묶음 전체
       </a>
       <h1>{unit.title}</h1>
+      <UseNote use={unitUse(unit)} />
       <div className="unit-progress">
         <Bar value={s.pct} label="이 묶음 진도" />
         <span>

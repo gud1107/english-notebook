@@ -4,8 +4,10 @@ import { Star } from '../components/Feedback'
 import { Mascot } from '../components/Mascot'
 import { MicButton, MicPrivacy, useMic } from '../components/Mic'
 import { NextButton, Speaker, StudyShell } from '../components/ui'
+import { UseNote } from '../components/UseNote'
 import { talkSentence } from '../data/sentences'
 import type { Talk } from '../data/talks'
+import { talkUse } from '../data/uses'
 import { react } from '../lib/fx'
 import { worn } from '../lib/goals'
 import { adviceFor, checkNeeds, hasHangul } from '../lib/grade'
@@ -50,6 +52,7 @@ export function TalkSession({ talk }: { talk: Talk }) {
           {talk.title}
           <span>상대: {talk.who}</span>
         </h2>
+        <UseNote use={talkUse(talk)} />
         <ol className="chat" aria-live="polite">
           {talk.turns.slice(0, turn + 1).map((t, i) => (
             <Lines key={i} them={t.them} mine={said[i]?.text} />

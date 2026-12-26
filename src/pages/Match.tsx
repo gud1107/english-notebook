@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { StudyShell } from '../components/ui'
+import { UseNote } from '../components/UseNote'
+import { unitUse } from '../data/uses'
 import type { Unit } from '../data/words'
 import { addMatch, answerWord } from '../lib/progress'
 import { shuffle } from '../lib/quiz'
@@ -80,6 +82,7 @@ export function Match({ unit }: { unit: Unit }) {
             영어와 뜻을 짝지어 보세요
             <span className="timer">{(Math.max(0, now - start) / 1000).toFixed(1)}초</span>
           </h2>
+          <UseNote use={unitUse(unit)} />
           <div className="match">
             {tiles.map((t, i) => (
               <button

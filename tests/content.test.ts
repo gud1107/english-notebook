@@ -9,6 +9,7 @@ import { SENTENCES } from '../src/data/sentences'
 import { SOUNDS } from '../src/data/sounds'
 import { SYNONYMS } from '../src/data/synonyms'
 import { TALKS } from '../src/data/talks'
+import { LESSON_USES, PATTERN_USES, TALK_USES, UNIT_USES, wordUse } from '../src/data/uses'
 import { UNITS, WORDS } from '../src/data/words'
 import { checkNeeds } from '../src/lib/grade'
 import { splitExample } from '../src/lib/quiz'
@@ -109,6 +110,25 @@ describe('patterns, conversations and sounds', () => {
   })
   it('spells the sound pairs correctly', () => {
     for (const s of SOUNDS) for (const [a, , b] of s.pairs) expect([a, b].filter((w) => !spell.correct(w))).toEqual([])
+  })
+})
+
+describe('uses', () => {
+  const all = [UNIT_USES, LESSON_USES, PATTERN_USES, TALK_USES]
+  it('tells for every unit, lesson, pattern and conversation where it helps', () => {
+    expect(all.map((x) => Object.keys(x).sort())).toEqual([UNITS, LESSONS, PATTERNS, TALKS].map((list) => list.map((x) => x.id).sort()))
+    const texts = all.flatMap((x) => Object.values(x))
+    expect(texts.filter((t) => !t.endsWith('때'))).toEqual([])
+    expect(new Set(texts).size).toBe(texts.length)
+  })
+  it('finds the use of every word and practice sentence', () => {
+    expect([...WORDS, ...SENTENCES].filter((w) => !wordUse(w)?.text).map((w) => w.en)).toEqual([])
+  })
+  it('does not give away an answer', () => {
+    expect(all.flatMap((x) => Object.values(x)).filter((t) => /[A-Za-z]/.test(t.replace('API', '')))).toEqual([])
+    // "전화하다" is given away by "전화" as well.
+    const meanings = (ko: string) => ko.replace(/\(.*?\)/g, '').split(',').map((x) => x.trim().replace(/(하다|되다|한|된|하는)$/, '')).filter((x) => x.length > 1)
+    expect(UNITS.flatMap((u) => u.words.flatMap((w) => meanings(w.ko).filter((m) => UNIT_USES[u.id].includes(m)).map((m) => `${u.id}: ${m}`)))).toEqual([])
   })
 })
 

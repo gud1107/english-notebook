@@ -4,8 +4,10 @@ import { Star } from '../components/Feedback'
 import { GrammarQuestion } from '../components/GrammarQuestion'
 import { Row } from '../components/UnitList'
 import { Ring, Speaker, StudyShell } from '../components/ui'
+import { UseNote } from '../components/UseNote'
 import { levelByNumber } from '../data/levels'
 import { LESSONS, type Lesson } from '../data/grammar'
+import { lessonUse } from '../data/uses'
 import { lessonStats } from '../lib/progress'
 import { getProgress, useProgress } from '../lib/store'
 
@@ -46,6 +48,7 @@ export function LessonPage({ lesson }: { lesson: Lesson }) {
       </a>
       <h1>{lesson.title}</h1>
       <p className="lead">{lesson.summary}</p>
+      <UseNote use={lessonUse(lesson)} />
       <ul className="points">
         {lesson.points.map((x) => (
           <li key={x}>{x}</li>

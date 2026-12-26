@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { SYNONYMS } from '../data/synonyms'
+import { wordUse } from '../data/uses'
 import type { Word } from '../data/words'
 import { react } from '../lib/fx'
 import { canListen } from '../lib/listen'
@@ -15,6 +16,7 @@ import { SayInput } from './SayInput'
 import { SpeakInput } from './SpeakInput'
 import { CopyPractice, SpellInput } from './SpellInput'
 import { NextButton, Ruled, Speaker } from './ui'
+import { UseNote } from './UseNote'
 
 export type Kind = 'en-ko' | 'ko-en' | 'cloze' | 'spell' | 'listen' | 'order' | 'hear' | 'speak' | 'say'
 
@@ -91,6 +93,7 @@ export function WordQuestion({ word, kind: asked, pool, copy, retry, onNext }: {
         {ASK[kind]}
         {retry && <span className="chip">다시 풀기</span>}
       </h2>
+      <UseNote use={wordUse(word)} />
 
       {kind === 'en-ko' && (
         <div className="prompt">

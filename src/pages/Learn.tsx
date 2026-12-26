@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { NextButton, Ruled, Speaker, StudyShell } from '../components/ui'
+import { UseNote } from '../components/UseNote'
 import { kindForLevel, WordQuestion, type Kind } from '../components/WordQuestion'
+import { wordUse } from '../data/uses'
 import type { Unit, Word } from '../data/words'
 import { LEARNED, seeWord, unitStats, wordState } from '../lib/progress'
 import { getProgress, update, useProgress } from '../lib/store'
@@ -63,6 +65,7 @@ function Intro({ word, pron }: { word: Word; pron: boolean }) {
   return (
     <section className="question">
       <h2 className="ask">새 단어</h2>
+      <UseNote use={wordUse(word)} />
       <div className="prompt">
         <Ruled className="center">{word.en}</Ruled>
         <Speaker text={word.en} />

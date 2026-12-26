@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Speaker, StudyShell } from '../components/ui'
+import { UseNote } from '../components/UseNote'
+import { unitUse } from '../data/uses'
 import type { Unit } from '../data/words'
 import { answerWord } from '../lib/progress'
 import { update, useProgress } from '../lib/store'
@@ -44,6 +46,7 @@ export function Cards({ unit }: { unit: Unit }) {
     <StudyShell back={back} title={`${unit.title} 플래시카드`} done={i} total={deck.length}>
       {word ? (
         <section className="question">
+          <UseNote use={unitUse(unit)} />
           <button type="button" className="card" aria-label="카드 뒤집기" onClick={() => setFlipped(!flipped)} autoFocus>
             {flipped ? (
               <span className="card-back">

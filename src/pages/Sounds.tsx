@@ -3,7 +3,9 @@ import { Choice } from '../components/Choice'
 import { Feedback } from '../components/Feedback'
 import { SayInput } from '../components/SayInput'
 import { Bar, NextButton, Ruled, Speaker, StudyShell } from '../components/ui'
+import { UseNote } from '../components/UseNote'
 import { SOUNDS, type Sound } from '../data/sounds'
+import { SOUND_USE } from '../data/uses'
 import { react } from '../lib/fx'
 import { canListen } from '../lib/listen'
 import { answerSound } from '../lib/progress'
@@ -182,6 +184,7 @@ function SoundQuestion({ q, onNext }: {
         {q.say ? '소리 내어 말해 보세요' : '어떤 단어로 들리나요?'}
         <span>{q.sound.title}</span>
       </h2>
+      <UseNote use={SOUND_USE} />
       {q.say ? (
         <>
           <div className="prompt">
