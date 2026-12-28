@@ -12,6 +12,7 @@ import { react } from '../lib/fx'
 import { worn } from '../lib/goals'
 import { adviceFor, checkNeeds, hasHangul } from '../lib/grade'
 import { checkGrammar, type Problem } from '../lib/grammarCheck'
+import { OFFLINE } from '../lib/offline'
 import { canListen } from '../lib/listen'
 import { answerSentence } from '../lib/progress'
 import { speak } from '../lib/speech'
@@ -250,10 +251,14 @@ function GrammarCheck({ answers }: { answers: string[] }) {
     return (
       <div className="grammar-check">
         <button type="button" className="btn wide" disabled={state === 'busy'} onClick={run}>
-          {state === 'busy' ? '문법 검사기를 받고 있어요…' : '내가 쓴 문장 문법 검사하기'}
+          {state === 'busy' ? (OFFLINE ? '문법을 검사하고 있어요…' : '문법 검사기를 받고 있어요…') : '내가 쓴 문장 문법 검사하기'}
         </button>
         <p className="sub" role="status">
-          {state === 'failed' ? '문법 검사기를 받지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.' : '처음 한 번 약 8MB를 내려받아요. 문장은 밖으로 보내지 않고 이 기기에서 검사해요.'}
+          {state === 'failed'
+            ? OFFLINE
+              ? '이 브라우저에서는 문법 검사기를 열지 못했어요. 크롬이나 엣지에서 열어 주세요.'
+              : '문법 검사기를 받지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.'
+            : `${OFFLINE ? '' : '처음 한 번 약 8MB를 내려받아요. '}문장은 밖으로 보내지 않고 이 기기에서 검사해요.`}
         </p>
       </div>
     )

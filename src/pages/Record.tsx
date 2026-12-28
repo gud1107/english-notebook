@@ -5,7 +5,9 @@ import { unitById, WORDS } from '../data/words'
 import {
   accuracy, dayKey, emptyProgress, grammarDone, learnedCount, parseProgress, setSettings, streak, vocabulary, type Progress, type Settings,
 } from '../lib/progress'
+import { Transfer } from '../components/Transfer'
 import { Bar } from '../components/ui'
+import { OFFLINE } from '../lib/offline'
 import { getProgress, update, useProgress } from '../lib/store'
 import { useAccount } from '../lib/sync'
 import { SyncNote } from './Account'
@@ -32,7 +34,13 @@ export function Record() {
         <SyncNote />
       ) : (
         <p className="sync">
-          지금은 이 기기에만 저장돼요. <a href="#/account">로그인하고 모든 기기에서 이어 하기</a>
+          {OFFLINE ? (
+            '이 브라우저에 자동으로 저장돼요. 다른 기기로 옮기려면 아래의 내보내기를 쓰세요.'
+          ) : (
+            <>
+              지금은 이 기기에만 저장돼요. <a href="#/account">로그인하고 모든 기기에서 이어 하기</a>
+            </>
+          )}
         </p>
       )}
       <dl className="stats">
@@ -65,6 +73,8 @@ export function Record() {
           </dd>
         </div>
       </dl>
+
+      <Transfer />
 
       <Vocabulary />
 
@@ -227,9 +237,11 @@ function Backup() {
 
   return (
     <>
-      <h2>기록 백업</h2>
+      <h2>파일로 백업</h2>
       <p className="sub">
-        로그인하면 기록이 계정에 자동으로 저장돼요. 파일로도 따로 보관하고 싶을 때 쓰세요. 로그인한 상태에서 기록을 지우면 계정의 기록도 지워져요.
+        {OFFLINE
+          ? '기록을 파일로 보관하고 싶을 때 쓰세요. 웹사이트에서 저장한 백업 파일도 불러올 수 있어요.'
+          : '로그인하면 기록이 계정에 자동으로 저장돼요. 파일로도 따로 보관하고 싶을 때 쓰세요. 로그인한 상태에서 기록을 지우면 계정의 기록도 지워져요.'}
       </p>
       <div className="backup">
         <button type="button" className="btn" onClick={save}>

@@ -49,6 +49,8 @@ export interface Progress {
   got: Record<string, number>
   /** local date → number of answers */
   days: Record<string, number>
+  /** What was answered on the latest study day: "w/word", "s/sentence", "g/lesson/question" or "p/sound" → never wrong that day */
+  today: { day: string; done: Record<string, boolean> }
   settings: Settings
   /** When the settings were last changed, to pick the newer ones when merging devices. */
   settingsAt: number
@@ -86,6 +88,7 @@ export const emptyProgress = (): Progress => ({
   sounds: {},
   got: {},
   days: {},
+  today: { day: '', done: {} },
   settings: { level: 1, purposes: [], goal: 20, pron: true, sound: true, fx: true, voice: false, outfit: [] },
   settingsAt: 0,
 })
@@ -95,9 +98,14 @@ export const dayKey = (t: number) => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-const countDay = (p: Progress, now: number): Progress => {
+const countDay = (p: Progress, now: number, item: string, ok: boolean): Progress => {
   const k = dayKey(now)
-  return { ...p, days: { ...p.days, [k]: (p.days[k] ?? 0) + 1 } }
+  const done = p.today.day === k ? p.today.done : {}
+  return {
+    ...p,
+    days: { ...p.days, [k]: (p.days[k] ?? 0) + 1 },
+    today: { day: k, done: { ...done, [item]: ok && done[item] !== false } },
+  }
 }
 
 export const wordState = (p: Progress, id: string): WordState =>
@@ -145,7 +153,7 @@ export function answerWord(p: Progress, id: string, ok: boolean, mode: Mode, now
   const w = wordState(p, id)
   const next = mode === 'card' ? answerCard(w, ok, now) : answerQuiz(w, ok, mode, now)
   if (retry && w.miss) next.miss = true
-  return countDay({ ...p, words: { ...p.words, [id]: next } }, now)
+  return countDay({ ...p, words: { ...p.words, [id]: next } }, now, `w/${id}`, ok)
 }
 
 export function answerSentence(p: Progress, id: string, ok: boolean, now = Date.now(), retry = false): Progress {
@@ -154,16 +162,18 @@ export function answerSentence(p: Progress, id: string, ok: boolean, now = Date.
   return countDay(
     { ...p, sentences: { ...p.sentences, [id]: { ok: s.ok + (ok ? 1 : 0), no: s.no + (ok ? 0 : 1), miss } } },
     now,
+    `s/${id}`,
+    ok,
   )
 }
 
 export function answerGrammar(p: Progress, lesson: string, q: number, ok: boolean, now = Date.now(), retry = false): Progress {
-  return countDay({ ...p, grammar: { ...p.grammar, [lesson]: { ...p.grammar[lesson], [q]: ok && !retry } } }, now)
+  return countDay({ ...p, grammar: { ...p.grammar, [lesson]: { ...p.grammar[lesson], [q]: ok && !retry } } }, now, `g/${lesson}/${q}`, ok)
 }
 
 export function answerSound(p: Progress, id: string, ok: boolean, now = Date.now()): Progress {
   const s = p.sounds[id] ?? { ok: 0, no: 0 }
-  return countDay({ ...p, sounds: { ...p.sounds, [id]: { ok: s.ok + (ok ? 1 : 0), no: s.no + (ok ? 0 : 1) } } }, now)
+  return countDay({ ...p, sounds: { ...p.sounds, [id]: { ok: s.ok + (ok ? 1 : 0), no: s.no + (ok ? 0 : 1) } } }, now, `p/${id}`, ok)
 }
 
 export const isStarred = (p: Progress, id: string) => p.stars[id] > 0
@@ -282,6 +292,7 @@ export function parseProgress(raw: unknown): Progress | null {
   if (!isObj(raw) || raw.v !== 1 || !isObj(raw.words) || !isObj(raw.days)) return null
   const base = emptyProgress()
   const s = isObj(raw.settings) ? raw.settings : {}
+  const today = isObj(raw.today) ? raw.today : {}
   return {
     v: 1,
     words: pick(raw.words, (w) => num(w.level) && w.level >= 0 && w.level <= MAX_LEVEL && num(w.ok) && num(w.no) && num(w.last)),
@@ -295,6 +306,10 @@ export function parseProgress(raw: unknown): Progress | null {
     sounds: pick(raw.sounds, (x) => num(x.ok) && num(x.no)),
     got: numbers(raw.got),
     days: numbers(raw.days),
+    today: {
+      day: typeof today.day === 'string' ? today.day : '',
+      done: Object.fromEntries(Object.entries(isObj(today.done) ? today.done : {}).filter(([, v]) => typeof v === 'boolean')) as Record<string, boolean>,
+    },
     settings: {
       level: num(s.level) && [1, 2, 3, 4].includes(s.level) ? s.level : base.settings.level,
       purposes: validPurposes(s.purposes).map((x) => x.id),
@@ -336,6 +351,12 @@ export function mergeProgress(a: Progress, b: Progress): Progress {
     sounds: mergeBy(a.sounds, b.sounds, (x, y) => (total(x) >= total(y) ? x : y)),
     got: mergeBy(a.got, b.got, Math.min),
     days: mergeBy(a.days, b.days, Math.max),
+    today:
+      a.today.day === b.today.day
+        ? { day: a.today.day, done: mergeBy(a.today.done, b.today.done, (x, y) => x && y) }
+        : a.today.day > b.today.day
+          ? a.today
+          : b.today,
     settings: newer.settings,
     settingsAt: newer.settingsAt,
   }

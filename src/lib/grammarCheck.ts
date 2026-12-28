@@ -1,3 +1,5 @@
+import { startGrammar } from './startGrammar'
+
 export interface Problem {
   /** The words in question. */
   text: string
@@ -12,9 +14,9 @@ const KINDS: Record<string, string> = {
 }
 
 /** The checker is a large download, so call this only when somebody asks for it. It runs on the device. */
-export function checkGrammar(answers: string[]): Promise<Problem[][]> {
+export async function checkGrammar(answers: string[]): Promise<Problem[][]> {
+  const worker = await startGrammar(answers)
   return new Promise((resolve, reject) => {
-    const worker = new Worker(new URL('./grammarWorker.ts', import.meta.url), { type: 'module' })
     worker.onmessage = ({ data }: MessageEvent<Problem[][] | null>) => {
       worker.terminate()
       if (data) resolve(data.map((list) => list.map((x) => ({ ...x, kind: KINDS[x.kind] ?? '문법' }))))
@@ -24,6 +26,5 @@ export function checkGrammar(answers: string[]): Promise<Problem[][]> {
       worker.terminate()
       reject(new Error('grammar checker'))
     }
-    worker.postMessage(answers)
   })
 }

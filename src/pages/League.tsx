@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { messageOf, request } from '../lib/api'
 import { board, standing, TIERS, tierOf, type Player } from '../lib/league'
+import { OFFLINE } from '../lib/offline'
 import { dayKey } from '../lib/progress'
 import { useProgress } from '../lib/store'
 import { syncNow, useAccount } from '../lib/sync'
@@ -66,8 +67,10 @@ export function League() {
           </li>
         ))}
       </ol>
-      <h2>다른 사람과 겨루기</h2>
-      {!name ? (
+      {!OFFLINE && <h2>다른 사람과 겨루기</h2>}
+      {OFFLINE ? (
+        <p>이 파일에서는 컴퓨터하고만 겨뤄요.</p>
+      ) : !name ? (
         <p>
           지금은 컴퓨터하고만 겨루고 있어요. <a href="#/account">로그인</a>하면 참가한 다른 사람들과도 겨룰 수 있어요.
         </p>

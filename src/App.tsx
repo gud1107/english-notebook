@@ -3,6 +3,7 @@ import { PATTERNS } from './data/patterns'
 import { SOUNDS } from './data/sounds'
 import { TALKS } from './data/talks'
 import { unitById, WORD_BY_ID } from './data/words'
+import { OFFLINE } from './lib/offline'
 import { useRoute } from './lib/router'
 import { retryCount } from './lib/progress'
 import { useProgress, useSaveFailed } from './lib/store'
@@ -95,8 +96,8 @@ function tabScreen([page, id]: string[]) {
   if (page === 'record') return <Record />
   if (page === 'levels') return <Levels />
   if (page === 'purposes') return <Purposes />
-  if (page === 'alarms') return <Alarms />
-  if (page === 'account') return <Account />
+  if (page === 'alarms' && !OFFLINE) return <Alarms />
+  if (page === 'account' && !OFFLINE) return <Account />
   return <Home />
 }
 
@@ -144,17 +145,21 @@ export function App() {
             </a>
           ))}
         </nav>
-        <a className="bell" href="#/alarms" aria-label="알림" aria-current={tab === 'alarms' ? 'page' : undefined}>
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path
-              d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 1.500h-15L6 16.500ZM10 20.500h4"
-              fill="none" stroke="currentColor" strokeWidth="1.800" strokeLinecap="round" strokeLinejoin="round"
-            />
-          </svg>
-        </a>
-        <a className="who" href="#/account" aria-current={tab === 'account' ? 'page' : undefined}>
-          {meta ? meta.name : '로그인'}
-        </a>
+        {!OFFLINE && (
+          <>
+            <a className="bell" href="#/alarms" aria-label="알림" aria-current={tab === 'alarms' ? 'page' : undefined}>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 1.500h-15L6 16.500ZM10 20.500h4"
+                  fill="none" stroke="currentColor" strokeWidth="1.800" strokeLinecap="round" strokeLinejoin="round"
+                />
+              </svg>
+            </a>
+            <a className="who" href="#/account" aria-current={tab === 'account' ? 'page' : undefined}>
+              {meta ? meta.name : '로그인'}
+            </a>
+          </>
+        )}
       </header>
       <main className="page">{tabScreen(route)}</main>
     </>

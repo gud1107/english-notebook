@@ -12,6 +12,7 @@ import {
   answerGrammar, answerSentence, answerWord, dueWords, emptyProgress, isStarred, mergeProgress, missedGrammar, missedWords, parseProgress, retryCount, setSettings, starredWords,
   answerSound, missedSentences, sentenceKey, starredSentences, streak, toggleStar, vocabulary, unitStats, wordState,
 } from '../src/lib/progress'
+import { readMessage, todayText, writeMessage } from '../src/lib/message'
 import { choicesFor, scramble } from '../src/lib/quiz'
 
 const DAY = 86_400_000
@@ -138,6 +139,60 @@ describe('merging two devices', () => {
     const a = setSettings(phone, { level: 3 }, NOW)
     const b = setSettings(laptop, { level: 2 }, NOW + 1)
     expect(mergeProgress(a, b).settings.level).toBe(2)
+  })
+})
+
+describe("today's message", () => {
+  let p = emptyProgress()
+  p = answerWord(p, 'cat', false, 'choice', NOW - DAY)
+  p = answerWord(p, 'dog', true, 'spell', NOW)
+  p = answerWord(p, 'milk', false, 'spell', NOW)
+  p = answerWord(p, 'milk', true, 'spell', NOW, true)
+  p = answerSentence(p, 'dog', true, NOW)
+  p = answerSentence(p, 'talk/cafe/0', true, NOW)
+  p = answerSentence(p, 'talk/cafe/1', true, NOW)
+  p = answerSentence(p, 'pattern/can-i-have/0', true, NOW)
+  p = answerGrammar(p, 'g01', 0, true, NOW)
+  p = answerGrammar(p, 'g01', 1, false, NOW)
+  p = answerSound(p, 'r-l', true, NOW)
+
+  it('lists what was studied today, and only today', () => {
+    const text = todayText(p, NOW)
+    expect(text).toContain('1월 10일')
+    expect(text).toContain('오늘 10문제 (목표 20문제), 연속 2일')
+    expect(text).toMatch(/맞힌 단어 1개\ndog /)
+    expect(text).toMatch(/다시 볼 단어 1개\nmilk /)
+    expect(text).toContain('문법\nam, is, are 1문제\n\n다시 볼 문법\nam, is, are 1문제')
+    expect(text).toMatch(/회화\n.+ 2문장/)
+    expect(text).toContain('Can I have ...? 1문장')
+    expect(text).toContain('R과 L')
+    expect(text).not.toContain('cat ')
+    expect(todayText(p, NOW + DAY)).toContain('아직 푼 문제가 없어요')
+  })
+  it('brings the whole record back, also from the middle of a chat with broken lines', async () => {
+    const sent = await writeMessage(p, NOW)
+    const pasted = `[친구] [오후 3:10]\n${sent.replace(/(.{60})/g, '$1\n')}\n고마워!`
+    const got = await readMessage(pasted)
+    if (typeof got === 'string') throw new Error(got)
+    expect(mergeProgress(emptyProgress(), got).words.milk).toMatchObject({ ok: 1, no: 1, miss: true })
+    expect({ ...got, words: {} }).toEqual({ ...p, words: {} })
+    // Nothing changes on the device that sent it.
+    expect(mergeProgress(p, got)).toEqual(p)
+  })
+  it('notices texts without a code and codes that were cut', async () => {
+    const sent = await writeMessage(p, NOW)
+    expect(await readMessage('안녕하세요')).toBe('none')
+    expect(await readMessage(sent.slice(0, -20))).toBe('cut')
+    expect(await readMessage(`${sent.slice(0, -40)}]`)).toBe('cut')
+  })
+  it('stays sendable even when everything has been studied', async () => {
+    let all = emptyProgress()
+    WORDS.forEach((w, i) => {
+      for (let k = 0; k < 3; k++) all = answerWord(all, w.en, (i + k) % 5 > 0, 'spell', NOW - ((i * 7919) % 90) * DAY - i * 61_234)
+      all = answerSentence(all, w.en, i % 4 > 0, NOW)
+    })
+    const length = (await writeMessage(all, NOW)).length
+    expect(length).toBeLessThan(20_000)
   })
 })
 

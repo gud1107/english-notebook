@@ -5,13 +5,16 @@ import './styles.css'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
+import { OFFLINE } from './lib/offline'
 import { initPush } from './lib/push'
 import { initStore } from './lib/store'
 import { initSync } from './lib/sync'
 
 initStore()
-initSync()
-initPush()
+if (!OFFLINE) {
+  initSync()
+  initPush()
+}
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />
