@@ -12,7 +12,8 @@ import {
   answerGrammar, answerSentence, answerWord, dueWords, emptyProgress, isStarred, mergeProgress, missedGrammar, missedWords, parseProgress, retryCount, setSettings, starredWords,
   answerSound, missedSentences, sentenceKey, starredSentences, streak, toggleStar, vocabulary, unitStats, wordState,
 } from '../src/lib/progress'
-import { readMessage, todayText, writeMessage } from '../src/lib/message'
+import { packNew, readMessage, todayText, unpackNew, writeMessage } from '../src/lib/message'
+import { links, take, type Box } from '../src/lib/qr'
 import { randomSteps } from '../src/lib/random'
 import { choicesFor, scramble } from '../src/lib/quiz'
 
@@ -194,6 +195,43 @@ describe("today's message", () => {
     })
     const length = (await writeMessage(all, NOW)).length
     expect(length).toBeLessThan(20_000)
+  })
+})
+
+describe('QR codes', () => {
+  const day = new Date(2026, 11, 29, 14).getTime()
+  it('joins the pieces in any order and refuses cut ones', () => {
+    const z = Uint8Array.from({ length: 1500 }, (_, i) => (i % 500 < 3 ? 0 : (i * 37) % 256))
+    const parts = links('https://x/', z).map(([a, b]) => (a + b).split('#/in/')[1])
+    let box: Box | undefined
+    let got: Uint8Array | undefined
+    for (const p of [parts[2], parts[0], parts[0], parts[1]]) ({ box, z: got } = take(p, box)!)
+    expect([...got!]).toEqual([...z])
+    expect(take(parts[0].replace(/\d+$/, ''), undefined)).toBeUndefined()
+  })
+
+  it('sends only what is new since the last time', async () => {
+    let p = answerWord(emptyProgress(), 'water', true, 'choice', day)
+    p = answerGrammar(p, LESSONS[0].id, 0, true, day)
+    const first = await packNew(p, [])
+    expect(mergeProgress(emptyProgress(), (await unpackNew(first.z!))!)).toEqual({ ...p, words: first.news.words })
+    expect((await packNew(p, first.marks)).z).toBeUndefined()
+    const later = answerWord(p, 'bread', false, 'choice', day + 60_000)
+    const next = await packNew(later, first.marks)
+    expect(Object.keys(next.news.words)).toEqual(['bread'])
+    expect(next.news.today.done).toEqual({ 'w/bread': false })
+    const both = mergeProgress(first.news, next.news)
+    expect(both.days).toEqual(later.days)
+    expect(both.today).toEqual(later.today)
+    expect((await packNew(emptyProgress(), [])).z).toBeUndefined()
+  })
+
+  it('leaves the settings on the phone alone unless they were changed', async () => {
+    const phone = setSettings(emptyProgress(), { level: 3 }, day)
+    const plain = await packNew(answerWord(emptyProgress(), 'water', true, 'choice', day), [])
+    expect(mergeProgress(phone, plain.news).settings.level).toBe(3)
+    const changed = await packNew(setSettings(emptyProgress(), { level: 2 }, day + 1), [])
+    expect(mergeProgress(phone, changed.news).settings.level).toBe(2)
   })
 })
 

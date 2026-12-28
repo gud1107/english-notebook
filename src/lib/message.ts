@@ -4,7 +4,8 @@ import { SOUNDS } from '../data/sounds'
 import { TALKS } from '../data/talks'
 import { WORD_BY_ID } from '../data/words'
 import { fromBase64, gunzip, gzip, toBase64 } from './pack'
-import { dayKey, parseProgress, streak, type Progress } from './progress'
+import { dayKey, emptyProgress, parseProgress, streak, type Progress, type TestRecord } from './progress'
+import { unsent } from './qr'
 
 /**
  * Today's study as a message for a chat or a memo. The first part is for people. The code at the end
@@ -96,5 +97,39 @@ export async function readMessage(text: string): Promise<Progress | 'none' | 'cu
     return parseProgress(JSON.parse(json)) ?? 'none'
   } catch {
     return 'cut'
+  }
+}
+
+/** For QR codes: only what is new or has changed since the codes were last scanned. `sent` = marks from that time. */
+export async function packNew(p: Progress, sent: string[]) {
+  const { settings, settingsAt, today, tests, v, ...rest } = shorter(p)
+  const { news, marks, count } = unsent(
+    {
+      ...rest,
+      tests: Object.fromEntries(tests.map((t) => [`${t.unit}@${t.at}`, t])),
+      today: Object.fromEntries(Object.entries(today.done).map(([k, ok]) => [`${today.day} ${k}`, ok])),
+      settings: settingsAt ? { settings, settingsAt } : {},
+    },
+    sent,
+  )
+  const cut = today.day.length + 1
+  const newSettings = Object.keys(news.settings).length > 0
+  const part: Progress = {
+    ...news,
+    v,
+    tests: Object.values(news.tests) as TestRecord[],
+    today: { day: today.day, done: Object.fromEntries(Object.entries(news.today).map(([k, ok]) => [k.slice(cut), ok])) },
+    // Unchanged settings go along as "never set", so that they lose against the ones on the phone.
+    settings: newSettings ? settings : emptyProgress().settings,
+    settingsAt: newSettings ? settingsAt : 0,
+  }
+  return { news: part, marks, z: count ? await gzip(new TextEncoder().encode(JSON.stringify(part))) : undefined }
+}
+
+export async function unpackNew(z: Uint8Array<ArrayBuffer>): Promise<Progress | undefined> {
+  try {
+    return parseProgress(JSON.parse(new TextDecoder().decode(await gunzip(z)))) ?? undefined
+  } catch {
+    return
   }
 }

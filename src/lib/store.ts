@@ -87,6 +87,7 @@ const subscribe = (l: () => void) => {
 }
 
 export const useProgress = () => useSyncExternalStore(subscribe, () => current)
+export const getSaveFailed = () => saveFailed
 export const useSaveFailed = () => useSyncExternalStore(subscribe, () => saveFailed)
 
 export function initStore() {

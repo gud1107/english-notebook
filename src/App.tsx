@@ -1,3 +1,4 @@
+import { Received } from './components/Transfer'
 import { lessonById } from './data/grammar'
 import { PATTERNS } from './data/patterns'
 import { SOUNDS } from './data/sounds'
@@ -38,7 +39,7 @@ const TABS = [
 
 /** Tab that a page without its own tab belongs to. */
 const PARENT: Record<string, string> = {
-  unit: '', levels: '', purposes: '', buddy: '', badges: '', league: '', pattern: 'talk', sounds: 'talk',
+  unit: '', levels: '', purposes: '', buddy: '', badges: '', league: '', in: 'record', pattern: 'talk', sounds: 'talk',
 }
 
 const MODES = {
@@ -95,6 +96,7 @@ function tabScreen([page, id]: string[]) {
   if (page === 'league') return <League />
   if (page === 'review') return <Review />
   if (page === 'record') return <Record />
+  if (page === 'in') return <Received part={id ?? ''} />
   if (page === 'levels') return <Levels />
   if (page === 'purposes') return <Purposes />
   if (page === 'alarms' && !OFFLINE) return <Alarms />

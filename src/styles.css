@@ -572,3 +572,18 @@ h2.first { margin-top: 1rem; }
   .cheer path, .cheer p { animation: none; }
   .cheer i { display: none; }
 }
+
+/* QR codes: beside the text on wide screens, to draw them large. Always on white, or cameras cannot read them. */
+.qrwin { margin: auto; border: 0; border-radius: 14px; background: var(--paper); color: var(--ink); box-shadow: 0 20px 60px rgb(0 0 0 / .4); width: fit-content; max-width: 96vw; max-height: 96vh; padding: 1rem; }
+.qrwin::backdrop { background: rgb(0 0 0 / .5); }
+.qrwin h2 { margin: 0; }
+.qrbox { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.25rem; }
+.qrbox canvas { image-rendering: pixelated; }
+.qrbox canvas:focus { outline: 0; }
+.qrbox canvas[hidden] { display: none; }
+.qrside { width: 17rem; display: flex; flex-direction: column; gap: .75rem; }
+.qrside select { min-height: 2.75rem; padding: 0 .5rem; border: 1.5px solid var(--edge); border-radius: 10px; background: var(--paper); color: inherit; font: inherit; }
+.qrnav, .qrend { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.qrnav .btn, .qrend .btn { padding-inline: .875rem; }
+.qrend { margin-top: auto; }
+.qrtake p { margin: .75rem 0; }
