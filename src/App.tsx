@@ -19,7 +19,7 @@ import { League } from './pages/League'
 import { LevelCheck, Levels } from './pages/Levels'
 import { Match } from './pages/Match'
 import { Purposes } from './pages/Purposes'
-import { NotifiedQuiz, Routine } from './pages/Quiz'
+import { NotifiedQuiz, RandomRun, Routine } from './pages/Quiz'
 import { Record } from './pages/Record'
 import { Review, ReviewSession, SavedSession } from './pages/Review'
 import { HearSession, SaySession, SentenceSession, SpeakSession, SpellSession, TestSession } from './pages/Sessions'
@@ -75,6 +75,7 @@ function studyScreen([page, id, mode]: string[]) {
   const asked = page === 'quiz' && WORD_BY_ID.get(id)
   if (asked) return <NotifiedQuiz key={id} word={asked} />
   if (page === 'routine') return <Routine />
+  if (page === 'random') return <RandomRun />
   if (page === 'levels' && id === 'check') return <LevelCheck />
   return null
 }

@@ -62,6 +62,10 @@ export function Home() {
             )}
           </>
         )}
+        <a className="btn random" href="#/random">
+          랜덤으로 풀기
+        </a>
+        <p className="sub center">순서 없이 단어, 문장, 문법이 섞여 나와요.</p>
       </section>
 
       <section className="today panel" aria-label="오늘의 진도">

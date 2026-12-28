@@ -13,6 +13,7 @@ import {
   answerSound, missedSentences, sentenceKey, starredSentences, streak, toggleStar, vocabulary, unitStats, wordState,
 } from '../src/lib/progress'
 import { readMessage, todayText, writeMessage } from '../src/lib/message'
+import { randomSteps } from '../src/lib/random'
 import { choicesFor, scramble } from '../src/lib/quiz'
 
 const DAY = 86_400_000
@@ -193,6 +194,38 @@ describe("today's message", () => {
     })
     const length = (await writeMessage(all, NOW)).length
     expect(length).toBeLessThan(20_000)
+  })
+})
+
+describe('random questions', () => {
+  it('mix words, sentences and grammar up to the chosen level, without repeats', () => {
+    for (const level of [1, 2, 3, 4]) {
+      const p = answerWord(setSettings(emptyProgress(), { level }, NOW), UNITS[0].words[0].en, true, 'choice', NOW)
+      const seen = { word: 0, sentence: 0, grammar: 0 }
+      const levels = new Set<number>()
+      for (let i = 0; i < 100; i++) {
+        const steps = randomSteps(p, 10)
+        expect(steps).toHaveLength(10)
+        expect(new Set(steps.map((s) => ('lesson' in s ? `${s.lesson.id}/${s.index}` : `${s.word.en}/${s.kind === 'order'}`))).size).toBe(10)
+        for (const s of steps) {
+          if ('lesson' in s) {
+            seen.grammar++
+            expect(LEVELS.find((l) => l.lessons.includes(s.lesson))!.n).toBeLessThanOrEqual(level)
+            continue
+          }
+          const unit = UNITS.find((u) => u.words.includes(s.word))
+          if (unit) levels.add(unit.level)
+          if (s.kind === 'order') seen.sentence++
+          else {
+            seen.word++
+            // Only words that were met before have to be spelled.
+            if (s.kind === 'spell') expect(p.words[s.word.en]).toBeDefined()
+          }
+        }
+      }
+      expect([...levels].sort()).toEqual([1, 2, 3, 4].slice(0, level))
+      expect(Math.min(seen.word, seen.sentence, seen.grammar)).toBeGreaterThan(150)
+    }
   })
 })
 
