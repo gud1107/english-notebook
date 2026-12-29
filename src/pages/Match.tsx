@@ -1,35 +1,22 @@
 import { useEffect, useState } from 'react'
+import { LevelTag } from '../components/Level'
+import { MatchBoard } from '../components/MatchBoard'
 import { StudyShell } from '../components/ui'
 import { UseNote } from '../components/UseNote'
+import { levelByNumber } from '../data/levels'
 import { unitUse } from '../data/uses'
 import type { Unit } from '../data/words'
-import { addMatch, answerWord } from '../lib/progress'
+import { addMatch } from '../lib/progress'
 import { shuffle } from '../lib/quiz'
 import { update, useProgress } from '../lib/store'
 
 const PAIRS = 6
-interface Tile {
-  id: string
-  side: 'en' | 'ko'
-  text: string
-}
-
-const deal = (unit: Unit): Tile[] =>
-  shuffle(
-    shuffle(unit.words)
-      .slice(0, PAIRS)
-      .flatMap((w): Tile[] => [
-        { id: w.en, side: 'en', text: w.en },
-        { id: w.en, side: 'ko', text: w.ko },
-      ]),
-  )
+const deal = (unit: Unit) => shuffle(unit.words).slice(0, PAIRS)
 
 export function Match({ unit }: { unit: Unit }) {
   const best = useProgress().match[unit.id]
-  const [tiles, setTiles] = useState(() => deal(unit))
-  const [picked, setPicked] = useState<number | null>(null)
-  const [wrong, setWrong] = useState<number[]>([])
-  const [gone, setGone] = useState<string[]>([])
+  const [words, setWords] = useState(() => deal(unit))
+  const [found, setFound] = useState(0)
   const [start, setStart] = useState(() => Date.now())
   const [now, setNow] = useState(start)
   const [final, setFinal] = useState<number | null>(null)
@@ -41,63 +28,32 @@ export function Match({ unit }: { unit: Unit }) {
     return () => clearInterval(t)
   }, [final])
 
-  useEffect(() => {
-    if (!wrong.length) return
-    const t = setTimeout(() => setWrong([]), 500)
-    return () => clearTimeout(t)
-  }, [wrong])
-
-  const tap = (i: number) => {
-    if (wrong.length) return
-    if (picked === null) return setPicked(i)
-    setPicked(null)
-    if (picked === i) return
-    if (tiles[picked].id !== tiles[i].id) return setWrong([picked, i])
-    const id = tiles[i].id
-    const done = [...gone, id]
-    setGone(done)
-    update((p) => answerWord(p, id, true, 'card'))
-    if (done.length === PAIRS) {
-      const ms = Date.now() - start
-      setFinal(ms)
-      update((p) => addMatch(p, unit.id, ms))
-    }
+  const finish = () => {
+    const ms = Date.now() - start
+    setFinal(ms)
+    update((p) => addMatch(p, unit.id, ms))
   }
 
   const again = () => {
     const t = Date.now()
-    setTiles(deal(unit))
-    setPicked(null)
-    setGone([])
+    setWords(deal(unit))
+    setFound(0)
     setFinal(null)
     setStart(t)
     setNow(t)
   }
 
   return (
-    <StudyShell back={back} title={`${unit.title} 짝 맞추기`} done={gone.length} total={PAIRS}>
+    <StudyShell back={back} title={`${unit.title} 짝 맞추기`} done={found} total={PAIRS}>
       {final === null ? (
         <section className="question">
           <h2 className="ask">
             영어와 뜻을 짝지어 보세요
             <span className="timer">{(Math.max(0, now - start) / 1000).toFixed(1)}초</span>
           </h2>
+          <LevelTag level={levelByNumber(unit.level)} />
           <UseNote use={unitUse(unit)} />
-          <div className="match">
-            {tiles.map((t, i) => (
-              <button
-                key={`${t.id}-${t.side}`}
-                type="button"
-                lang={t.side}
-                className={`match-tile ${picked === i ? 'picked' : ''} ${wrong.includes(i) ? 'wrong' : ''}`}
-                aria-pressed={picked === i}
-                disabled={gone.includes(t.id)}
-                onClick={() => tap(i)}
-              >
-                {t.text}
-              </button>
-            ))}
-          </div>
+          <MatchBoard key={start} words={words} onPair={setFound} onDone={finish} />
         </section>
       ) : (
         <section className="done">

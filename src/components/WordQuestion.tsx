@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { SYNONYMS } from '../data/synonyms'
 import { wordUse } from '../data/uses'
 import type { Word } from '../data/words'
@@ -46,7 +46,7 @@ function playable(asked: Kind, voice: boolean, choose: boolean): Kind {
  * One question about one word. The answer is saved the moment it is given,
  * so closing the page never loses work. Remount with a new `key` per question.
  */
-export function WordQuestion({ word, kind: asked, pool, copy, retry, onNext }: {
+export function WordQuestion({ word, kind: asked, pool, copy, retry, tools, onNext }: {
   word: Word
   kind: Kind
   pool: readonly Word[]
@@ -54,6 +54,8 @@ export function WordQuestion({ word, kind: asked, pool, copy, retry, onNext }: {
   copy?: boolean
   /** Asked again right after a mistake. */
   retry?: boolean
+  /** Shown until the question is answered. */
+  tools?: ReactNode
   onNext: (ok: boolean, again?: boolean) => void
 }) {
   const [choose, setChoose] = useState(false)
@@ -141,6 +143,7 @@ export function WordQuestion({ word, kind: asked, pool, copy, retry, onNext }: {
         <Choice options={options} answer={word.en} near={kind === 'cloze' ? undefined : SYNONYMS[word.en]} lang={kind === 'en-ko' ? 'ko' : 'en'} onAnswer={onAnswer} />
       )}
 
+      {ok === null && tools}
       {ok !== null && (
         <Feedback
           ok={ok}

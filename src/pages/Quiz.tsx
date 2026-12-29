@@ -46,6 +46,8 @@ export function RandomRun() {
       title="랜덤으로 풀기"
       back="#/"
       makeSteps={() => randomSteps(getProgress(), RANDOM_QUESTIONS)}
+      // Asked for other questions, so nothing below the chosen level any more.
+      renew={(count) => randomSteps(getProgress(), count, true)}
       pool={poolFor}
       copy
       more={
@@ -60,6 +62,7 @@ export function RandomRun() {
 /** The single question of a notification, which asked for the English word. */
 export const NotifiedQuiz = ({ word }: { word: Word }) => (
   <WordRun
+    fixed
     title="알림 퀴즈"
     back="#/"
     makeSteps={() => [{ word, kind: wordState(getProgress(), word.en).level < 2 ? 'ko-en' : 'spell' }]}

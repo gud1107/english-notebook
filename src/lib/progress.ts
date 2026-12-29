@@ -17,6 +17,8 @@ export interface WordState {
   due?: number
   /** Answered wrong: to be practised again until it is right at the first try. */
   miss?: boolean
+  /** Way of studying used last ("learn" screen), so that the next time is different. */
+  via?: string
 }
 
 export interface SentenceState {
@@ -70,6 +72,8 @@ export interface Settings {
   voice: boolean
   /** Items the character wears. */
   outfit: string[]
+  /** Ways of studying to mix on the "learn" screen (ids). Empty = all of them. */
+  modes: string[]
 }
 
 export { LEARNED }
@@ -89,7 +93,7 @@ export const emptyProgress = (): Progress => ({
   got: {},
   days: {},
   today: { day: '', done: {} },
-  settings: { level: 1, purposes: [], goal: 20, pron: true, sound: true, fx: true, voice: false, outfit: [] },
+  settings: { level: 1, purposes: [], goal: 20, pron: true, sound: true, fx: true, voice: false, outfit: [], modes: [] },
   settingsAt: 0,
 })
 
@@ -175,6 +179,10 @@ export function answerSound(p: Progress, id: string, ok: boolean, now = Date.now
   const s = p.sounds[id] ?? { ok: 0, no: 0 }
   return countDay({ ...p, sounds: { ...p.sounds, [id]: { ok: s.ok + (ok ? 1 : 0), no: s.no + (ok ? 0 : 1) } } }, now, `p/${id}`, ok)
 }
+
+/** Remember how a word was studied. */
+export const setVia = (p: Progress, id: string, via: string): Progress =>
+  p.words[id] ? { ...p, words: { ...p.words, [id]: { ...p.words[id], via } } } : p
 
 export const isStarred = (p: Progress, id: string) => p.stars[id] > 0
 
@@ -319,9 +327,31 @@ export function parseProgress(raw: unknown): Progress | null {
       fx: typeof s.fx === 'boolean' ? s.fx : base.settings.fx,
       voice: typeof s.voice === 'boolean' ? s.voice : base.settings.voice,
       outfit: Array.isArray(s.outfit) ? s.outfit.filter((x) => typeof x === 'string').slice(0, 10) : [],
+      modes: Array.isArray(s.modes) ? s.modes.filter((x) => typeof x === 'string').slice(0, 20) : [],
     },
     settingsAt: num(raw.settingsAt) ? raw.settingsAt : 0,
   }
+}
+
+/** Everything that was studied, one key per word, sentence, question and test. Shows how much two copies have in common. */
+export const itemKeys = (p: Progress) =>
+  new Set([
+    ...Object.keys(p.words).map((k) => `w/${k}`),
+    ...Object.keys(p.sentences).map((k) => `s/${k}`),
+    ...Object.entries(p.grammar).flatMap(([id, g]) => Object.keys(g).map((q) => `g/${id}/${q}`)),
+    ...Object.keys(p.sounds).map((k) => `p/${k}`),
+    ...p.tests.map((t) => `t/${t.unit}@${t.at}`),
+  ])
+
+export interface Joined {
+  /** Items the other side did not have yet. */
+  added: number
+  /** Items both sides had: kept once. */
+  same: number
+}
+export function compare(own: Set<string>, other: Set<string>): Joined {
+  const same = [...own].filter((k) => other.has(k)).length
+  return { added: own.size - same, same }
 }
 
 export const isEmpty = (p: Progress) => [p.days, p.words, p.stars, p.got].every((x) => Object.keys(x).length === 0)

@@ -50,6 +50,35 @@ Vercel에서 GitHub 저장소를 불러오면 Vite로 자동 인식됩니다.
 - `api/`, `server/api.js`: 가입, 로그인, 진도 저장 API. 비밀번호는 scrypt 해시로만 저장합니다.
 - `src/lib/sync.ts`: 기기에 먼저 저장하고 서버로 올립니다. 두 기기에서 따로 공부했으면 합칩니다.
 
+### 계정 하나로 네 사이트 쓰기
+
+코딩테스트(cote), 하루 한 생각(thought), 면접 연습(interview) 사이트도 이 서버의 계정을 씁니다. 각 사이트의 `vercel.json`이 `/api/*`를 여기로 넘기므로 브라우저는 늘 보고 있는 사이트하고만 통신하고, 로그인 쿠키도 사이트마다 따로 생깁니다.
+
+- `server/sites.js`: 허용한 사이트 주소. 사이트를 늘리면 여기에 추가합니다.
+- `server/saves.js`: 사이트별 기록 한 벌(`GET/PUT /api/save?app=`). 서버는 합치지 않고, 더 새 기록이 있으면 409로 돌려주어 브라우저가 합칩니다.
+- 합칠 때는 항목 id 기준 합집합입니다. 계정 10개와 브라우저 35개(10개 겹침)를 합치면 35개가 됩니다.
+
+### 소셜 로그인
+
+`server/social.js`가 구글, 카카오, 네이버, 깃허브를 지원합니다. 아래 환경변수가 둘 다 있는 곳만 버튼이 나타납니다. 저장하는 것은 제공자가 준 회원 번호뿐입니다.
+
+| 제공자 | 환경변수 |
+|---|---|
+| 구글 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` |
+| 카카오 | `KAKAO_CLIENT_ID`(REST API 키), `KAKAO_CLIENT_SECRET` |
+| 네이버 | `NAVER_CLIENT_ID`, `NAVER_CLIENT_SECRET` |
+| 깃허브 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` |
+
+제공자에 등록할 돌아올 주소는 네 사이트 모두 하나입니다: `https://english-notebook-cyan.vercel.app/api/oauth-callback`
+
+## 링크로 보내기
+
+`내 기록 > 링크로 보내기`는 기록 사본을 서버에 7일 동안 두고 짧은 주소(`#/in/s.…`)를 만듭니다(`server/share.js`). 카카오톡 안의 브라우저는 저장 공간이 따로라서, 받은 화면에서 평소 브라우저로 열 수 있게 안내합니다. 서버에 연결할 수 없으면 새 기록만 주소에 담습니다(`#/in/b.…`).
+
+## 학습하기
+
+`src/lib/modes.ts`가 단어마다 풀 방식을 정합니다. 새 단어, 틀린 단어, 복습할 때가 된 단어는 쉬운 방식부터, 익힌 단어는 지난번과 다른 방식 하나로 나옵니다. 고른 방식은 설정에 저장돼 기기끼리 맞춰집니다.
+
 ## 알림
 
 - `server/alarms.js`: 알람 저장, 예약, 발송. `server/schedule.js`: 울릴 시각 계산. `src/lib/pick.js`: 물어볼 단어 고르기.

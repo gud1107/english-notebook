@@ -1,80 +1,41 @@
-import { useEffect, useRef, useState } from 'react'
-import { Speaker, StudyShell } from '../components/ui'
+import { useState } from 'react'
+import { FlashCard } from '../components/FlashCard'
+import { LevelTag } from '../components/Level'
+import { StudyShell } from '../components/ui'
 import { UseNote } from '../components/UseNote'
+import { levelByNumber } from '../data/levels'
 import { unitUse } from '../data/uses'
 import type { Unit } from '../data/words'
 import { answerWord } from '../lib/progress'
-import { update, useProgress } from '../lib/store'
+import { update } from '../lib/store'
 
 export function Cards({ unit }: { unit: Unit }) {
-  const p = useProgress()
   const [deck, setDeck] = useState(unit.words)
   const [i, setI] = useState(0)
-  const [flipped, setFlipped] = useState(false)
+  const [round, setRound] = useState(0)
   const [unknown, setUnknown] = useState<string[]>([])
   const back = `#/unit/${unit.id}`
   const word = deck[i]
 
   const answer = (known: boolean) => {
-    if (!word) return
     update((x) => answerWord(x, word.en, known, 'card'))
     if (!known) setUnknown([...unknown, word.en])
-    setFlipped(false)
     setI(i + 1)
   }
   const restart = (words: Unit['words']) => {
     setDeck(words)
     setI(0)
     setUnknown([])
-    setFlipped(false)
+    setRound(round + 1)
   }
-
-  const onKey = (e: KeyboardEvent) => {
-    if (e.repeat) return
-    if (e.key === 'ArrowRight') answer(true)
-    if (e.key === 'ArrowLeft') answer(false)
-  }
-  const keyRef = useRef(onKey)
-  keyRef.current = onKey
-  useEffect(() => {
-    const h = (e: KeyboardEvent) => keyRef.current(e)
-    window.addEventListener('keydown', h)
-    return () => window.removeEventListener('keydown', h)
-  }, [])
 
   return (
     <StudyShell back={back} title={`${unit.title} 플래시카드`} done={i} total={deck.length}>
       {word ? (
         <section className="question">
+          <LevelTag level={levelByNumber(unit.level)} />
           <UseNote use={unitUse(unit)} />
-          <button type="button" className="card" aria-label="카드 뒤집기" onClick={() => setFlipped(!flipped)} autoFocus>
-            {flipped ? (
-              <span className="card-back">
-                <span className="meaning">{word.ko}</span>
-                <span lang="en">{word.ex}</span>
-                <span className="sub">{word.exKo}</span>
-              </span>
-            ) : (
-              <span className="card-front">
-                <span className="ruled center" lang="en">
-                  {word.en}
-                </span>
-                {p.settings.pron && <span className="pron">{word.pron}</span>}
-              </span>
-            )}
-            <span className="card-tip">{flipped ? '눌러서 단어 보기' : '눌러서 뜻 보기'}</span>
-          </button>
-          <div className="card-sound">
-            <Speaker text={word.en} />
-          </div>
-          <div className="row">
-            <button type="button" className="btn" onClick={() => answer(false)}>
-              아직 몰라요
-            </button>
-            <button type="button" className="btn primary" onClick={() => answer(true)}>
-              알아요
-            </button>
-          </div>
+          <FlashCard key={`${round}-${i}`} word={word} onAnswer={answer} />
         </section>
       ) : (
         <section className="done">

@@ -3,14 +3,15 @@ import { studyOrder } from '../src/lib/pick'
 import { describe, expect, it } from 'vitest'
 import { LESSONS } from '../src/data/grammar'
 import { SENTENCES } from '../src/data/sentences'
-import { LEVELS } from '../src/data/levels'
+import { levelOf, levelOfLesson, LEVELS } from '../src/data/levels'
+import { afterMistake, harderKind, planFor, STUDY_MODES } from '../src/lib/modes'
 import { CORE_UNITS, UNITS, WORDS, type Word } from '../src/data/words'
 import { BADGES, bestStreak, buy, claim, gems, ITEMS, wear, worn } from '../src/lib/goals'
 import { board, standing, weekDays, weekPoints } from '../src/lib/league'
 import { adviceFor, checkNeeds, grade, gradeSpeech, hasHangul, saidWord, synonymIn } from '../src/lib/grade'
 import {
   answerGrammar, answerSentence, answerWord, dueWords, emptyProgress, isStarred, mergeProgress, missedGrammar, missedWords, parseProgress, retryCount, setSettings, starredWords,
-  answerSound, missedSentences, sentenceKey, starredSentences, streak, toggleStar, vocabulary, unitStats, wordState,
+  answerSound, compare, itemKeys, seeWord, setVia, missedSentences, sentenceKey, starredSentences, streak, toggleStar, vocabulary, unitStats, wordState,
 } from '../src/lib/progress'
 import { packNew, readMessage, todayText, unpackNew, writeMessage } from '../src/lib/message'
 import { links, take, type Box } from '../src/lib/qr'
@@ -496,5 +497,77 @@ describe('long-term review', () => {
     expect(vocabulary(p).grade).toBe(0)
     for (const u of UNITS.filter((x) => x.level === 1)) for (const w of u.words) p.words[w.en] = { level: 3, ok: 1, no: 0, last: 0 }
     expect(vocabulary(p).grade).toBe(1)
+  })
+})
+
+describe('ways of studying', () => {
+  const ALL = STUDY_MODES.map((m) => m.id).filter((m) => m !== 'say')
+  const at = (level: number, more = {}) => ({ level, ok: 1, no: 0, last: 0, ...more })
+  const many = <T,>(f: () => T) => Array.from({ length: 200 }, f)
+
+  it('start new, missed and due words with the basics', () => {
+    for (const w of [undefined, at(1, { miss: true }), at(2, { miss: true }), at(3, { due: 5 })])
+      for (const plan of many(() => planFor(w, ALL, 10))) expect(['cards', 'choice']).toContain(plan[0])
+  })
+  it('skip the basics for a word that is recognised, and end with typing', () => {
+    for (const plan of many(() => planFor(at(2), ALL, 10))) {
+      expect(plan[0]).not.toBe('cards')
+      expect(plan.some((m) => m === 'spell' || m === 'listen')).toBe(true)
+    }
+  })
+  it('ask a learned word once, in another way than last time', () => {
+    const plans = many(() => planFor(at(4, { due: 99, via: 'cloze' }), ALL, 10))
+    expect(plans.every((p) => p.length === 1 && p[0] !== 'cloze')).toBe(true)
+    expect(new Set(plans.flat()).size).toBeGreaterThan(4)
+  })
+  it('use only what was chosen, one or several', () => {
+    expect(planFor(undefined, ['order'], 10)).toEqual(['order'])
+    for (const plan of many(() => planFor(undefined, ['cards', 'spell'], 10))) expect(plan).toEqual(['cards', 'spell'])
+    expect(planFor(undefined, ['match'], 10)).toEqual([])
+  })
+  it('go back to the basics after a mistake', () => {
+    expect(afterMistake(['spell'], ['cards', 'spell'])).toEqual(['cards', 'spell'])
+    expect(afterMistake(['spell'], ['spell'])).toEqual(['spell'])
+    expect(afterMistake(['choice', 'spell'], ['cards', 'choice', 'spell'])).toEqual(['choice', 'spell'])
+  })
+  it('get harder step by step and stop at the top', () => {
+    expect(harderKind('en-ko')).toBe('ko-en')
+    expect(harderKind('cloze')).toBe('spell')
+    let kind: ReturnType<typeof harderKind> = 'en-ko'
+    for (let i = 0; i < 20 && kind; i++) kind = harderKind(kind)
+    expect(kind).toBeUndefined()
+  })
+  it('are remembered and survive saving', () => {
+    const p = setSettings(seeWord(emptyProgress(), 'hello', 1), { modes: ['cards', 'spell'] })
+    const back = parseProgress(JSON.parse(JSON.stringify(setVia(p, 'hello', 'cards'))))!
+    expect(back.settings.modes).toEqual(['cards', 'spell'])
+    expect(back.words.hello.via).toBe('cards')
+  })
+})
+
+describe('signing in with a record in the browser', () => {
+  const words = (from: number, to: number) => WORDS.slice(from, to).reduce((p, w) => seeWord(p, w.en, 1), emptyProgress())
+  it('10 in the account and 5 of them in the browser stay 10', () => {
+    const [account, browser] = [words(0, 10), words(0, 5)]
+    expect(compare(itemKeys(browser), itemKeys(account))).toEqual({ added: 0, same: 5 })
+    expect(itemKeys(mergeProgress(browser, account)).size).toBe(10)
+  })
+  it('10 in the account and 35 in the browser become 35', () => {
+    const [account, browser] = [words(0, 10), words(0, 35)]
+    expect(compare(itemKeys(browser), itemKeys(account))).toEqual({ added: 25, same: 10 })
+    expect(itemKeys(mergeProgress(browser, account)).size).toBe(35)
+  })
+})
+
+describe('level of a question', () => {
+  it('is known for words, sentences and lessons', () => {
+    expect(levelOf(LEVELS[2].units[0].words[0].en).n).toBe(3)
+    expect(levelOf('talk/meeting/0').n).toBe(4)
+    expect(SENTENCES.every((s) => levelOf(s.en).school)).toBe(true)
+    expect(levelOfLesson(LEVELS[1].lessons[0]).n).toBe(2)
+  })
+  it('random questions can leave out the easier levels', () => {
+    const p = setSettings(emptyProgress(), { level: 3 })
+    for (const s of randomSteps(p, 40, true)) expect('lesson' in s ? levelOfLesson(s.lesson).n : levelOf(s.word.en).n).toBe(3)
   })
 })

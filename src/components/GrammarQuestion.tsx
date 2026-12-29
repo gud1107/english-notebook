@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { fillBlank, type Lesson } from '../data/grammar'
 import { lessonUse } from '../data/uses'
 import { react } from '../lib/fx'
@@ -12,13 +12,18 @@ import { SpellInput } from './SpellInput'
 import { NextButton } from './ui'
 import { UseNote } from './UseNote'
 
-export function GrammarQuestion({ lesson, index, retry, onNext }: {
+export function GrammarQuestion({ lesson, index, retry, typed, tools, onNext }: {
   lesson: Lesson
   index: number
   retry?: boolean
+  /** Write the answer although there are options (harder). */
+  typed?: boolean
+  /** Shown until the question is answered. */
+  tools?: ReactNode
   onNext: (ok: boolean) => void
 }) {
   const item = lesson.questions[index]
+  const choose = !!item.options && !typed
   const [ok, setOk] = useState<boolean | null>(null)
   const [combo, setCombo] = useState(0)
   const options = useMemo(() => shuffle(item.options ?? []).map((o) => ({ key: o, label: o })), [item])
@@ -34,7 +39,7 @@ export function GrammarQuestion({ lesson, index, retry, onNext }: {
   return (
     <section className="question">
       <h2 className="ask">
-        {item.options ? '빈칸에 맞는 말을 고르세요' : '빈칸에 맞는 말을 쓰세요'}
+        {choose ? '빈칸에 맞는 말을 고르세요' : '빈칸에 맞는 말을 쓰세요'}
         {retry && <span className="chip">다시 풀기</span>}
       </h2>
       <UseNote use={lessonUse(lesson)} />
@@ -47,11 +52,12 @@ export function GrammarQuestion({ lesson, index, retry, onNext }: {
         <p className="sub">{item.ko}</p>
         {item.hint && <p className="hint">{item.hint}</p>}
       </div>
-      {item.options ? (
+      {choose ? (
         <Choice options={options} answer={item.a} lang="en" onAnswer={answer} />
       ) : (
         <SpellInput answer={item.a} alt={item.alt} onAnswer={answer} />
       )}
+      {ok === null && tools}
       {ok !== null && (
         <Feedback ok={ok} combo={combo} retry={retry} action={<NextButton onClick={() => onNext(ok)} />}>
           <p>{item.why}</p>

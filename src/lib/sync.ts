@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { messageOf, request } from './api'
-import { emptyProgress, isEmpty, mergeProgress, parseProgress } from './progress'
+import { compare, emptyProgress, isEmpty, itemKeys, mergeProgress, parseProgress, type Joined } from './progress'
 import { disablePush } from './push'
 import { freshProgress, replaceProgress, setChangeListener } from './store'
 
@@ -20,7 +20,11 @@ export type SyncStatus = 'idle' | 'saving' | 'offline' | 'signed-out'
 const KEY = 'english-notebook:account'
 const MERGE_TRIES = 5
 
-let snapshot: { meta: Meta | null; status: SyncStatus } = { meta: null, status: 'idle' }
+/** `joined`: what the last sign-in moved from this browser to the account. `notice`: outcome of a social sign-in. */
+let snapshot: { meta: Meta | null; status: SyncStatus; joined: Joined | null; notice: string } = { meta: null, status: 'idle', joined: null, notice: '' }
+/** Items studied here without an account, while they are on their way into one. */
+let guest: Set<string> | null = null
+let joining: Joined | null = null
 const listeners = new Set<() => void>()
 
 function readMeta(): Meta | null {
@@ -43,7 +47,7 @@ function writeMeta(meta: Meta | null) {
 }
 
 function publish(status: SyncStatus) {
-  snapshot = { meta: readMeta(), status }
+  snapshot = { ...snapshot, meta: readMeta(), status }
   listeners.forEach((l) => l())
 }
 
@@ -94,6 +98,8 @@ async function syncOnce() {
 
     if (meta.dirty && reply.status === 200) {
       const unchanged = freshProgress() === sent
+      if (guest) snapshot = { ...snapshot, joined: joining ?? { added: guest.size, same: 0 } }
+      guest = joining = null
       writeMeta({ ...now, rev, dirty: !unchanged })
       if (unchanged) return publish('idle')
       continue
@@ -103,7 +109,10 @@ async function syncOnce() {
     const remote = parseProgress(reply.body.data)
     if (now.dirty) {
       // Both sides changed: merge, then send the result on top of the newer revision.
-      if (remote) replaceProgress(mergeProgress(freshProgress(), remote))
+      if (remote) {
+        if (guest) joining = compare(guest, itemKeys(remote))
+        replaceProgress(mergeProgress(freshProgress(), remote))
+      }
       writeMeta({ ...now, rev, dirty: true })
       continue
     }
@@ -120,16 +129,47 @@ async function syncOnce() {
 export async function signIn(kind: 'login' | 'signup', name: string, password: string): Promise<string | null> {
   const reply = await request('POST', kind, { name, password })
   if (reply.status !== 200) return messageOf(reply)
-  const account = String(reply.body.name)
+  await enter(String(reply.body.name))
+  return null
+}
+
+/** The browser has a session for `account` now: bring both records together. */
+async function enter(account: string) {
   const old = readMeta()
+  guest = joining = null
+  snapshot = { ...snapshot, joined: null, notice: '' }
   if (old?.name === account) writeMeta(old)
   else {
     // Another person's progress must not leak into this account; a guest's is carried over.
     if (old) replaceProgress(emptyProgress())
-    writeMeta({ name: account, rev: 0, dirty: !old && !isEmpty(freshProgress()) })
+    const own = freshProgress()
+    const studied = !old && !isEmpty(own)
+    if (studied) guest = itemKeys(own)
+    writeMeta({ name: account, rev: 0, dirty: studied })
   }
   await syncNow()
-  return null
+}
+
+const OUTCOMES: Record<string, string> = {
+  linked: '연결했어요. 다음부터는 이 버튼으로도 같은 계정에 들어올 수 있어요.',
+  taken: '이미 다른 계정에 연결된 소셜 계정이에요. 그 계정으로 로그인해서 쓰거나, 그 계정을 지운 뒤에 다시 연결해 주세요.',
+  cancelled: '로그인을 취소했어요.',
+  expired: '시간이 지나서 로그인하지 못했어요. 다시 눌러 주세요.',
+  failed: '소셜 로그인을 마치지 못했어요. 다시 해 보고, 계속 안 되면 아이디로 로그인해 주세요.',
+}
+
+/** Coming back from Google, Kakao and the like: the address says how it went (?login=…). */
+async function finishSocial() {
+  const outcome = new URLSearchParams(window.location.search).get('login')
+  if (!outcome) return false
+  history.replaceState(null, '', `${window.location.pathname}#/account`)
+  if (outcome === 'ok' || outcome === 'linked') {
+    const me = await request('GET', 'me')
+    if (me.status === 200) await enter(String(me.body.name))
+  }
+  snapshot = { ...snapshot, notice: OUTCOMES[outcome] ?? '' }
+  publish(snapshot.status)
+  return true
 }
 
 /** False = there are unsaved answers and `force` was not given. */
@@ -140,6 +180,7 @@ export async function signOut(force = false): Promise<boolean> {
   }
   await disablePush()
   await request('POST', 'logout', {})
+  snapshot = { ...snapshot, joined: null, notice: '' }
   writeMeta(null)
   // The account keeps the progress. Leaving it here would show it to the next person.
   replaceProgress(emptyProgress())
@@ -147,8 +188,9 @@ export async function signOut(force = false): Promise<boolean> {
   return true
 }
 
-export async function deleteAccount(password: string): Promise<string | null> {
-  const reply = await request('POST', 'remove', { password })
+/** `proof`: the password, or the account name when the account has none. */
+export async function deleteAccount(proof: { password: string } | { confirm: string }): Promise<string | null> {
+  const reply = await request('POST', 'remove', proof)
   if (reply.status !== 200) return messageOf(reply)
   await disablePush()
   writeMeta(null)
@@ -174,6 +216,6 @@ export function initSync() {
   window.addEventListener('storage', (e) => {
     if (e.key === KEY || e.key === null) publish(snapshot.status)
   })
-  void syncNow()
+  void finishSocial().then((done) => (done ? undefined : syncNow()))
 }
 

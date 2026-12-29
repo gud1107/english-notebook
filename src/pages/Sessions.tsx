@@ -42,6 +42,7 @@ export const TestSession = ({ unit }: { unit: Unit }) => (
     back={`#/unit/${unit.id}`}
     makeSteps={() => shuffle(unit.words).map((word, i) => ({ word, kind: TEST_KINDS[i % TEST_KINDS.length] }))}
     pool={() => unit.words}
+    fixed
     onFinish={(score, total) => update((p) => addTest(p, { unit: unit.id, at: Date.now(), score, total }))}
   />
 )

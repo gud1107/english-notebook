@@ -19,13 +19,17 @@ const SENTENCE: Kind[] = canSpeak ? ['order', 'hear'] : ['order']
 
 const oneOf = <T,>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)]
 
-/** Any content and any kind of question up to the learner's level, without looking at what is due or comes next. */
-export function randomSteps(p: Progress, count: number): Step[] {
+/**
+ * Any content and any kind of question up to the learner's level, without looking at what is due or comes next.
+ * `own` = only this level, for a learner who found the mixture too easy.
+ */
+export function randomSteps(p: Progress, count: number, own = false): Step[] {
   const { level } = p.settings
-  const words = shuffle(UNITS.filter((u) => u.level <= level).flatMap((u) => u.words))
-  const sentences = shuffle<Word>([...words, ...PATTERNS.filter((x) => x.level <= level).flatMap(patternSentences)])
+  const fits = (n: number) => (own ? n === level : n <= level)
+  const words = shuffle(UNITS.filter((u) => fits(u.level)).flatMap((u) => u.words))
+  const sentences = shuffle<Word>([...words, ...PATTERNS.filter((x) => fits(x.level)).flatMap(patternSentences)])
   const grammar = shuffle(
-    LEVELS.filter((l) => l.n <= level).flatMap((l) => l.lessons.flatMap((lesson) => lesson.questions.map((_, index) => ({ lesson, index })))),
+    LEVELS.filter((l) => fits(l.n)).flatMap((l) => l.lessons.flatMap((lesson) => lesson.questions.map((_, index) => ({ lesson, index })))),
   )
   return Array.from({ length: count }, (): Step => {
     const r = Math.random()

@@ -5,6 +5,10 @@ import { promisify } from 'node:util'
 import { createAlarms, createAlarmTables } from './alarms.js'
 import { ApiError, json } from './http.js'
 import { createLeague, createLeagueTable } from './league.js'
+import { createSaves, createSaveTable } from './saves.js'
+import { createShare, createShareTable } from './share.js'
+import { SITES } from './sites.js'
+import { createSocial, createSocialTables } from './social.js'
 
 const scryptAsync = promisify(scrypt)
 const COOKIE = '__Host-session'
@@ -26,14 +30,16 @@ async function hashPassword(password) {
 }
 
 async function checkPassword(password, stored) {
+  // Accounts made with a social sign-in have no password.
+  if (!stored) return await hashPassword(password), false
   const [salt, key] = stored.split(':').map((x) => Buffer.from(x, 'base64'))
   return timingSafeEqual(await scryptAsync(password.normalize('NFKC'), salt, 32, COST), key)
 }
 
-async function readJson(req) {
+async function readJson(req, max = MAX_BODY) {
   if (!req.headers.get('content-type')?.startsWith('application/json')) throw new ApiError(415, 'bad_request')
   const text = await req.text()
-  if (text.length > MAX_BODY) throw new ApiError(413, 'too_large')
+  if (text.length > max) throw new ApiError(413, 'too_large')
   try {
     const body = JSON.parse(text)
     if (body && typeof body === 'object') return body
@@ -47,7 +53,8 @@ async function readJson(req) {
 function checkOrigin(req) {
   const origin = req.headers.get('origin')
   const host = req.headers.get('x-forwarded-host') ?? req.headers.get('host')
-  if (origin && !(URL.canParse(origin) && new URL(origin).host === host)) throw new ApiError(403, 'forbidden')
+  // The other study sites forward their requests here, with their own address as the origin.
+  if (origin && !Object.values(SITES).includes(origin) && !(URL.canParse(origin) && new URL(origin).host === host)) throw new ApiError(403, 'forbidden')
 }
 
 async function createTables(sql) {
@@ -62,6 +69,9 @@ async function createTables(sql) {
     key text primary key, n int not null, reset_at timestamptz not null)`
   await createAlarmTables(sql)
   await createLeagueTable(sql)
+  await createSaveTable(sql)
+  await createShareTable(sql)
+  await createSocialTables(sql)
 }
 
 /** @param sql tagged template @param deps how to book and send notifications, see alarms.js */
@@ -155,8 +165,10 @@ export function createApi(sql, deps) {
     async 'POST remove'(req) {
       const user = await currentUser(req)
       await limit(`remove:${user.id}`, 10, 900)
-      const { password } = await readJson(req)
-      if (!(await checkPassword(String(password ?? '').slice(0, 100), user.pass))) throw new ApiError(403, 'wrong_password')
+      const { password, confirm } = await readJson(req)
+      // Without a password, typing the account name shows that it is meant.
+      const sure = user.pass ? await checkPassword(String(password ?? '').slice(0, 100), user.pass) : confirm === user.name
+      if (!sure) throw new ApiError(403, 'wrong_password')
       await sql`delete from users where id = ${user.id}`
       return json({ ok: true }, 200, cookie('', 0))
     },
@@ -185,7 +197,8 @@ export function createApi(sql, deps) {
 
   const alarms = createAlarms(sql, deps, { currentUser, readJson, limit })
   const league = createLeague(sql, deps.now ?? Date.now, { currentUser, readJson, limit })
-  Object.assign(routes, alarms.routes, league.routes)
+  const social = createSocial(sql, deps, { currentUser, startSession, limit })
+  Object.assign(routes, alarms.routes, league.routes, createSaves(sql, { currentUser, readJson }), createShare(sql, { readJson, limit }), social)
 
   async function handle(req) {
     try {

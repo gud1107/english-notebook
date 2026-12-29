@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
+import { isLink } from '../lib/link'
 import { packNew, readMessage, unpackNew, writeMessage } from '../lib/message'
-import { learnedCount, mergeProgress, type Progress } from '../lib/progress'
+import { compare, itemKeys, learnedCount, mergeProgress, type Joined, type Progress } from '../lib/progress'
 import { freshProgress, getSaveFailed, update, useProgress } from '../lib/store'
+import { joinedText, LinkSend, LinkTake } from './LinkShare'
 import { QrSend, QrTake } from './Qr'
 
 /** The phone always opens the site, also when the code was drawn by the HTML file. */
@@ -31,41 +33,46 @@ async function makeQr(all: boolean) {
   return { z, marks, what: parts.filter(([n]) => n).map(([n, name, unit]) => `${name} ${n}${unit}`).join(', ') || '출석과 설정' }
 }
 
-/** Merge a copy from another device and count the learned words. */
-function bring(data: Progress) {
+/** Merge a copy from another device, and count the learned words and what was new. */
+function bring(data: Progress): Joined & { learned: number } {
   let learned = 0
+  const joined = compare(itemKeys(data), itemKeys(freshProgress()))
   update((p) => {
     const next = mergeProgress(p, data)
     learned = learnedCount(next)
     return next
   })
-  return learned
+  return { learned, ...joined }
 }
 
 async function takeQr(z: Uint8Array<ArrayBuffer>) {
   const data = await unpackNew(z)
   if (!data) return
-  const learned = bring(data)
+  const { learned, ...joined } = bring(data)
   if (getSaveFailed()) throw new Error('브라우저 저장 공간이 모자라 합친 기록을 저장하지 못했어요.')
   const days = Object.keys(freshProgress().days).length
-  return `이 기기의 기록과 합쳐서 공부한 날은 ${days}일, 익힌 단어는 ${learned}개예요. 늘 보던 수보다 훨씬 적으면 평소와 다른 브라우저로 열린 거예요.`
+  return `${joinedText(joined)}. 이 기기의 기록과 합쳐서 공부한 날은 ${days}일, 익힌 단어는 ${learned}개예요. 늘 보던 수보다 훨씬 적으면 평소와 다른 브라우저로 열린 거예요.`
 }
 
 /** The page that a scanned QR code opens. */
-export const Received = ({ part }: { part: string }) => <QrTake part={part} store="english-notebook:in" log="#/record" bring={takeQr} />
+export const Received = ({ part }: { part: string }) =>
+  isLink(part) ? <LinkTake key={part} part={part} bring={bring} /> : <QrTake part={part} store="english-notebook:in" log="#/record" bring={takeQr} />
 
 /** Take the record along as text: send today's study as a message, paste it on another device. */
 export function Transfer() {
-  const [tab, setTab] = useState<'out' | 'in' | null>(null)
-  const toggle = (t: 'out' | 'in') => setTab(tab === t ? null : t)
+  const [tab, setTab] = useState<'link' | 'out' | 'in' | null>(null)
+  const toggle = (t: 'link' | 'out' | 'in') => setTab(tab === t ? null : t)
   return (
     <>
       <h2>오늘 공부 내보내기, 가져오기</h2>
       <p className="sub">
-        이 컴퓨터에서 공부한 것을 휴대폰으로 옮기려면 QR로 보내세요. 이 컴퓨터에 인터넷이 없어도 돼요. 메시지로 내보내서 다른 기기에 붙여 넣어도 이어서 공부할 수 있어요.
+        이 컴퓨터에서 공부한 것을 휴대폰으로 옮기려면 QR로 보내세요. 이 컴퓨터에 인터넷이 없어도 돼요. 카카오톡으로 옮기려면 링크로 보내세요. 메시지로 내보내서 다른 기기에 붙여 넣어도 이어서 공부할 수 있어요.
       </p>
       <div className="backup">
         <QrSend home={HOME} load={makeQr} onSent={saveSent} className="btn primary" />
+        <button type="button" className="btn" aria-expanded={tab === 'link'} onClick={() => toggle('link')}>
+          링크로 보내기
+        </button>
         <button type="button" className="btn" aria-expanded={tab === 'out'} onClick={() => toggle('out')}>
           내보내기
         </button>
@@ -73,6 +80,7 @@ export function Transfer() {
           가져오기
         </button>
       </div>
+      {tab === 'link' && <LinkSend home={HOME} sent={sentMarks} />}
       {tab === 'out' && <Export />}
       {tab === 'in' && <Import />}
     </>
@@ -136,9 +144,9 @@ function Import() {
     const data = await readMessage(text)
     if (data === 'none') return setNote({ ok: false, text: '영어 연습장 코드가 없어요. 내보낸 메시지를 처음부터 끝까지 복사해서 붙여 넣어 주세요.' })
     if (data === 'cut') return setNote({ ok: false, text: '코드가 잘렸거나 바뀌었어요. 메시지 전체를 다시 복사해서 붙여 넣어 주세요.' })
-    const learned = bring(data)
+    const { learned, ...joined } = bring(data)
     setText('')
-    setNote({ ok: true, text: `가져왔어요. 이 기기의 기록과 합쳐서 익힌 단어는 ${learned}개예요.` })
+    setNote({ ok: true, text: `가져왔어요. ${joinedText(joined)}. 이 기기의 기록과 합쳐서 익힌 단어는 ${learned}개예요.` })
   }
   return (
     <form

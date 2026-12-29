@@ -28,6 +28,7 @@ const ERRORS: Record<string, string> = {
   signed_out: '로그인이 풀렸어요. 다시 로그인해 주세요.',
   too_many_alarms: '알람은 20개까지 만들 수 있어요. 쓰지 않는 알람을 지워 주세요.',
   bad_nick: '별명은 한글, 영어, 숫자로 2~12자까지 쓸 수 있어요.',
+  share_gone: '링크가 만들어진 지 7일이 지났거나 주소가 잘렸어요. 링크를 새로 만들어 주세요.',
   not_found: '이미 지워진 알람이에요. 화면을 새로 고쳐 주세요.',
 }
 export const messageOf = (r: Reply) =>

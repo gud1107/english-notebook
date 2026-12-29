@@ -1,6 +1,9 @@
 import { Bookmark } from '../components/Bookmark'
+import { LevelTag } from '../components/Level'
+import { ModePicker } from '../components/ModePicker'
 import { Bar, Speaker } from '../components/ui'
 import { UseNote } from '../components/UseNote'
+import { levelByNumber } from '../data/levels'
 import { unitUse } from '../data/uses'
 import type { Unit } from '../data/words'
 import { LEARNED, unitStats, wordState } from '../lib/progress'
@@ -32,6 +35,7 @@ export function UnitPage({ unit }: { unit: Unit }) {
         단어 묶음 전체
       </a>
       <h1>{unit.title}</h1>
+      <LevelTag level={levelByNumber(unit.level)} />
       <UseNote use={unitUse(unit)} />
       <div className="unit-progress">
         <Bar value={s.pct} label="이 묶음 진도" />
@@ -41,8 +45,11 @@ export function UnitPage({ unit }: { unit: Unit }) {
       </div>
 
       <a className="btn primary wide lead-btn" href={`${base}/learn`}>
-        {s.learned === s.total ? '학습 다시 보기' : '학습하기'}
+        {s.learned === s.total ? '다른 방식으로 다시 학습하기' : '학습하기'}
       </a>
+      <ModePicker />
+      <p className="sub">고른 방식을 섞어서 내요. 새 단어와 틀린 단어는 쉬운 방식부터, 이미 익힌 단어는 지난번과 다른 방식으로 나와요.</p>
+      <h2>하나만 골라서 하기</h2>
       <div className="modes">
         {modes.map((m) => (
           <a key={m.id} className="mode" href={`${base}/${m.id}`}>

@@ -12,7 +12,8 @@ interface Recognition {
 }
 type Browser = { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition }
 
-const Recognizer = (window as Browser).SpeechRecognition ?? (window as Browser).webkitSpeechRecognition
+const browser = (typeof window === 'undefined' ? {} : window) as Browser
+const Recognizer = browser.SpeechRecognition ?? browser.webkitSpeechRecognition
 export const canListen = !!Recognizer
 
 const ERRORS: Record<string, string> = {

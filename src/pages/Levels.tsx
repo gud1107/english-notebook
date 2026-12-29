@@ -24,7 +24,7 @@ export function Levels() {
             <li key={l.n} className={current ? 'current' : undefined}>
               <h2>
                 레벨 {l.n} {l.name}
-                <span className="sub">국제 기준 {l.cefr} 정도</span>
+                <span className="sub">대략 {l.school} 수준, 국제 기준 {l.cefr} 정도</span>
               </h2>
               <p>{l.about}</p>
               <h3>이런 분께 맞아요</h3>

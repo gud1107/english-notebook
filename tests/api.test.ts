@@ -232,3 +232,120 @@ describe('league', () => {
     expect((await call('POST', 'league', { body: { nick: 'Ann' } })).status).toBe(401)
   }, 30_000)
 })
+
+describe('one account for all study sites', () => {
+  const save = (cookie, rev, data, app = 'cote') => call('PUT', 'save', { cookie, body: { app, rev, data }, origin: 'https://cote-practice-iota.vercel.app' })
+  const load = async (cookie, app = 'cote') => (await call('GET', `save?app=${app}`, { cookie })).body
+
+  it('keeps one record per site and never overwrites a newer one', async () => {
+    const a = (await call('POST', 'signup', { body: ann })).cookie
+    expect(await load(a)).toEqual({ name: 'ann_1', rev: 0, data: null })
+    expect(await save(a, 0, { n: 1 })).toMatchObject({ status: 200, body: { rev: 1 } })
+    expect(await save(a, 0, { n: 2 })).toMatchObject({ status: 409, body: { rev: 1, data: { n: 1 } } })
+    expect(await save(a, 1, { n: 3 })).toMatchObject({ status: 200, body: { rev: 2 } })
+    expect(await load(a, 'thought')).toMatchObject({ rev: 0, data: null })
+    const b = (await call('POST', 'signup', { body: { ...ann, name: 'bob' } })).cookie
+    expect(await load(b)).toMatchObject({ data: null })
+    expect((await call('GET', 'save?app=cote')).status).toBe(401)
+    expect((await save(a, 0, { n: 1 }, 'other')).status).toBe(400)
+    expect((await call('PUT', 'save', { cookie: a, body: { app: 'cote', rev: 2, data: {} }, origin: 'https://evil.test' })).status).toBe(403)
+  }, 30_000)
+
+  it('hands a record over by a short link', async () => {
+    const code = 'A'.repeat(5000)
+    const { body } = await call('POST', 'share', { body: { code } })
+    expect(body.id).toMatch(/^[\w-]{22}$/)
+    expect((await call('GET', `share?id=${body.id}`)).body).toEqual({ code })
+    expect((await call('GET', 'share?id=nope')).status).toBe(404)
+    expect((await call('POST', 'share', { body: { code: '<script>' } })).status).toBe(400)
+  }, 30_000)
+})
+
+describe('social sign-in', () => {
+  const sites = { english: 'https://site.test', cote: 'https://cote.test' }
+  let people, asked
+  const visit = async (url, cookie) => {
+    const res = await api.handle(new Request(url, { headers: { ...(cookie && { cookie }) } }))
+    return { status: res.status, to: res.headers.get('location'), cookies: res.headers.getSetCookie().map((c) => c.split(';')[0]).filter((c) => !c.endsWith('=')) }
+  }
+  /** The whole way through the provider, as `who`. */
+  const signIn = async (who, { app = 'english', session = '', link = '' } = {}) => {
+    const start = await visit(`${sites[app]}/api/oauth-start?provider=google&app=${app}${link}`, session)
+    const state = new URL(start.to).searchParams.get('state')
+    const back = await visit(`${sites.english}/api/oauth-callback?code=${who}&state=${state}`)
+    return { start, back, end: await visit(back.to, start.cookies[0]) }
+  }
+  const me = async (cookie) => (await call('GET', 'me', { cookie })).body
+
+  beforeEach(async () => {
+    people = { ann: 'id-1', bob: 'id-2' }
+    asked = []
+    api = createApi(await localSql(), {
+      now: () => clock, sites, env: { GOOGLE_CLIENT_ID: 'cid', GOOGLE_CLIENT_SECRET: 'shh', KAKAO_CLIENT_ID: 'only half' },
+      enqueue: async () => {}, push: async () => 201,
+      fetch: async (url, init) => {
+        asked.push(url)
+        if (url.endsWith('/token')) {
+          const who = new URLSearchParams(init.body).get('code')
+          return Response.json(people[who] ? { access_token: who } : { error: 'invalid_grant' })
+        }
+        return Response.json({ sub: people[init.headers.authorization.slice(7)] })
+      },
+    })
+  }, 30_000)
+
+  it('offers only providers that are set up', async () => {
+    expect((await call('GET', 'providers')).body).toEqual({ providers: ['google'] })
+    expect((await visit('https://site.test/api/oauth-start?provider=kakao&app=english')).status).toBe(400)
+    expect((await visit('https://site.test/api/oauth-start?provider=google&app=evil')).status).toBe(400)
+  }, 30_000)
+
+  it('gives the same account every time, on every site', async () => {
+    const first = await signIn('ann')
+    expect(first.start.to).toContain('https://accounts.google.com/')
+    expect(first.start.to).not.toContain('shh')
+    expect(first.end.to).toBe('https://site.test/?login=ok')
+    const a = await me(first.end.cookies[0])
+    expect(a).toMatchObject({ password: false, social: ['google'] })
+    const second = await signIn('ann', { app: 'cote' })
+    expect(second.end.to).toBe('https://cote.test/?login=ok')
+    expect((await me(second.end.cookies[0])).name).toBe(a.name)
+    expect((await me((await signIn('bob')).end.cookies[0])).name).not.toBe(a.name)
+  }, 30_000)
+
+  it('does not work with a link made by somebody else, nor twice', async () => {
+    const start = await visit('https://site.test/api/oauth-start?provider=google&app=english')
+    const state = new URL(start.to).searchParams.get('state')
+    const back = await visit(`https://site.test/api/oauth-callback?code=ann&state=${state}`)
+    const other = await visit(back.to, '__Host-oauth=mine')
+    expect([other.to, other.cookies]).toEqual(['https://site.test/?login=failed', []])
+    expect((await visit(back.to, start.cookies[0])).cookies).toEqual([])
+    expect((await visit(`https://site.test/api/oauth-callback?code=ann&state=${state}`)).to).toBe('https://site.test/?login=expired')
+  }, 30_000)
+
+  it('adds a provider to a password account, but never one that is taken', async () => {
+    const session = (await call('POST', 'signup', { body: ann })).cookie
+    const linked = await signIn('ann', { session, link: '&link=1' })
+    expect(linked.end.to).toBe('https://site.test/?login=linked')
+    expect(await me(session)).toEqual({ name: 'ann_1', password: true, social: ['google'] })
+    expect((await me((await signIn('ann')).end.cookies[0])).name).toBe('ann_1')
+    const other = (await call('POST', 'signup', { body: { ...ann, name: 'other' } })).cookie
+    expect((await signIn('ann', { session: other, link: '&link=1' })).end.to).toBe('https://site.test/?login=taken')
+  }, 30_000)
+
+  it('has no password to guess, and can be deleted by typing the name', async () => {
+    const cookie = (await signIn('ann')).end.cookies[0]
+    const { name } = await me(cookie)
+    expect((await call('POST', 'login', { body: { name, password: 'anything at all' } })).status).toBe(401)
+    expect((await call('POST', 'remove', { cookie, body: { password: '' } })).status).toBe(403)
+    expect((await call('POST', 'remove', { cookie, body: { confirm: name } })).status).toBe(200)
+    expect((await call('GET', 'me', { cookie })).status).toBe(401)
+  }, 30_000)
+
+  it('goes back quietly when the visitor cancels or the provider refuses', async () => {
+    const start = await visit('https://site.test/api/oauth-start?provider=google&app=cote')
+    const state = new URL(start.to).searchParams.get('state')
+    expect((await visit(`https://site.test/api/oauth-callback?error=access_denied&state=${state}`)).to).toBe('https://cote.test/?login=cancelled')
+    expect((await signIn('stranger')).back.to).toBe('https://site.test/?login=failed')
+  }, 30_000)
+})

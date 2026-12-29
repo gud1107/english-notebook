@@ -1,11 +1,21 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
+import { joinedText } from '../components/LinkShare'
+import { PROVIDER_NAMES, Social } from '../components/Social'
+import { request } from '../lib/api'
 import { deleteAccount, signIn, signOut, syncNow, useAccount } from '../lib/sync'
 
 export function Account() {
-  const { meta, status } = useAccount()
-  if (!meta) return <SignInForm />
+  const { meta, status, notice } = useAccount()
+  if (!meta)
+    return (
+      <>
+        {notice && <p className="notice" role="status">{notice}</p>}
+        <SignInForm />
+      </>
+    )
   return (
     <>
+      {notice && <p className="notice" role="status">{notice}</p>}
       {status === 'signed-out' ? <SignInForm name={meta.name} unsaved={meta.dirty} /> : <SignedIn name={meta.name} />}
     </>
   )
@@ -52,13 +62,14 @@ function SignInForm({ name: known = '', unsaved = false }: { name?: string; unsa
     const problem = await signIn(kind, name, password)
     setBusy(false)
     if (problem) setError(problem)
-    else window.location.hash = '#/record'
+    else window.location.hash = '#/account'
   }
 
   return (
     <>
       <h1>{signup ? '회원가입' : '로그인'}</h1>
-      <p className="lead">로그인하면 휴대폰, 컴퓨터 어디서든 이어서 공부할 수 있어요. 이 기기에 쌓인 기록도 계정으로 함께 옮겨요.</p>
+      <p className="lead">로그인하면 휴대폰, 컴퓨터 어디서든 이어서 공부할 수 있어요. 이 브라우저에 쌓인 기록도 계정에 합쳐요. 겹치는 기록은 한 번만 남아요.</p>
+      <Social />
       <form className="account-form" onSubmit={submit}>
         <label>
           아이디
@@ -119,9 +130,15 @@ function SignInForm({ name: known = '', unsaved = false }: { name?: string; unsa
 }
 
 function SignedIn({ name }: { name: string }) {
+  const { joined, notice } = useAccount()
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [me, setMe] = useState<{ password: boolean; social: string[] } | null>(null)
+  useEffect(() => {
+    void request('GET', 'me').then((r) => r.status === 200 && setMe({ password: !!r.body.password, social: r.body.social as string[] }))
+  }, [name, notice])
+  const noPassword = me?.password === false
 
   const leave = async () => {
     setBusy(true)
@@ -133,7 +150,7 @@ function SignedIn({ name }: { name: string }) {
     e.preventDefault()
     if (!window.confirm('계정과 서버에 저장된 기록을 지울까요? 되돌릴 수 없어요.')) return
     setBusy(true)
-    setError((await deleteAccount(password)) ?? '')
+    setError((await deleteAccount(noPassword ? { confirm: password.trim() } : { password })) ?? '')
     setBusy(false)
   }
 
@@ -141,7 +158,16 @@ function SignedIn({ name }: { name: string }) {
     <>
       <h1>{name}님의 계정</h1>
       <SyncNote />
-      <p className="lead">다른 기기에서도 같은 아이디로 로그인하면 이어서 공부할 수 있어요.</p>
+      {joined && (
+        <p className="notice" role="status">
+          이 브라우저의 기록을 계정에 합쳤어요. {joinedText(joined)}.
+        </p>
+      )}
+      <p className="lead">
+        다른 기기에서도 {noPassword ? '같은 소셜 계정으로' : '같은 아이디로'} 로그인하면 이어서 공부할 수 있어요. 코딩테스트, 하루 한 생각, 면접 연습 사이트에서도 이 계정을 그대로 써요.
+      </p>
+      {me && me.social.length > 0 && <p className="sub">연결된 소셜 계정: {me.social.map((x) => PROVIDER_NAMES[x] ?? x).join(', ')}</p>}
+      {me && <Social link except={me.social} />}
       <button type="button" className="btn" disabled={busy} onClick={() => void leave()}>
         로그아웃
       </button>
@@ -151,8 +177,8 @@ function SignedIn({ name }: { name: string }) {
       <form className="account-form" onSubmit={remove}>
         <input type="text" name="username" autoComplete="username" value={name} readOnly hidden />
         <label>
-          비밀번호 확인
-          <input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+          {noPassword ? `확인을 위해 계정 이름 ${name} 을(를) 적어 주세요` : '비밀번호 확인'}
+          <input type={noPassword ? 'text' : 'password'} autoComplete={noPassword ? 'off' : 'current-password'} required value={password} onChange={(e) => setPassword(e.target.value)} />
         </label>
         <p className="bad" role="alert">
           {error}

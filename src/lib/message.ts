@@ -126,6 +126,9 @@ export async function packNew(p: Progress, sent: string[]) {
   return { news: part, marks, z: count ? await gzip(new TextEncoder().encode(JSON.stringify(part))) : undefined }
 }
 
+/** The whole record, to be read with `unpackNew`. */
+export const packAll = (p: Progress) => gzip(new TextEncoder().encode(JSON.stringify(shorter(p))))
+
 export async function unpackNew(z: Uint8Array<ArrayBuffer>): Promise<Progress | undefined> {
   try {
     return parseProgress(JSON.parse(new TextDecoder().decode(await gunzip(z)))) ?? undefined
