@@ -41,6 +41,10 @@ Vercel에서 GitHub 저장소를 불러오면 Vite로 자동 인식됩니다.
 
 `src/lib/message.ts`: 앞부분은 오늘 푼 내용, 맨 끝 `[영어연습장:…]`은 전체 기록을 압축한 코드입니다. 가져오면 `mergeProgress`로 합치므로 기존 기록은 지워지지 않습니다.
 
+## 회사용으로 받기
+
+`src/lib/office.ts`, `src/components/Transfer.tsx`: 인터넷이 없는 컴퓨터로 가져갈 html 파일에 지금까지의 기록을 심어 내려받습니다. 파일을 처음 열 때 한 번만 합치고(`english-notebook:seed`에 표시), 심겨 온 기록은 QR로 다시 보내지 않습니다. 기록이 없는 원본은 `npm run build`가 `dist/office.txt`로 놓습니다.
+
 ## QR로 보내기
 
 `src/lib/qr.ts`, `src/components/Qr.tsx`: 마지막으로 보낸 뒤 새로 생기거나 달라진 기록만(`message.ts`의 `packNew`) 압축해 사이트 주소의 `#/in/` 뒤에 넣고 QR로 그립니다. 휴대폰이 그 주소를 열면 `mergeProgress`로 합칩니다. `#` 뒤는 서버로 보내지지 않습니다. 사이트 주소가 바뀌면 `src/components/Transfer.tsx`의 `HOME`도 바꿔야 합니다.

@@ -6,6 +6,7 @@ import './scope.css'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
+import { takeSeed } from './components/Transfer'
 import { OFFLINE } from './lib/offline'
 import { initPush } from './lib/push'
 import { initStore } from './lib/store'
@@ -16,8 +17,9 @@ if (!OFFLINE) {
   initSync()
   initPush()
 }
+const news = await takeSeed()
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <App news={news} />
   </StrictMode>,
 )

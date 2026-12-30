@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && vite build -c vite.offline.config.ts && node -e \"fs.copyFileSync('dist-html/영어 연습장.html', 'dist/office.txt')\"",
     "build:html": "tsc --noEmit && vite build -c vite.offline.config.ts",
     "preview": "vite preview",
     "test": "node tests/run.mjs"

@@ -1,8 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { isLink } from '../lib/link'
-import { packNew, readMessage, unpackNew, writeMessage } from '../lib/message'
+import { packAll, packNew, readMessage, unpackNew, writeMessage } from '../lib/message'
+import { OFFLINE } from '../lib/offline'
+import { officeFile, readSeed, seedHere } from '../lib/office'
+import { mark } from '../lib/qr'
 import { compare, itemKeys, learnedCount, mergeProgress, type Joined, type Progress } from '../lib/progress'
 import { freshProgress, getSaveFailed, update, useProgress } from '../lib/store'
+import { syncNow } from '../lib/sync'
 import { joinedText, LinkSend, LinkTake } from './LinkShare'
 import { QrSend, QrTake } from './Qr'
 
@@ -45,6 +49,51 @@ function bring(data: Progress): Joined & { learned: number } {
   return { learned, ...joined }
 }
 
+const TAKEN = 'english-notebook:seed'
+/** The HTML file with a record inside: merge it once, before the first screen. Again on every start would undo later changes. */
+export async function takeSeed(): Promise<string> {
+  const code = OFFLINE ? seedHere() : ''
+  if (!code || localStorage.getItem(TAKEN) === mark(code)) return ''
+  const data = await unpackNew(readSeed(code))
+  if (!data) return '이 파일에 담긴 기록을 읽지 못했어요. 사이트에서 회사용 파일을 다시 받아 주세요.'
+  const { learned, ...joined } = bring(data)
+  if (getSaveFailed()) return '브라우저 저장 공간이 모자라 파일에 담긴 기록을 저장하지 못했어요.'
+  // The account has these already, so the QR codes leave them out.
+  saveSent([...new Set([...sentMarks(), ...(await packNew(data, [])).marks])])
+  localStorage.setItem(TAKEN, mark(code))
+  return joined.added ? `웹에서 공부한 기록을 합쳤어요. ${joinedText(joined)}. 익힌 단어는 ${learned}개예요.` : ''
+}
+
+function Office() {
+  const [say, setSay] = useState('')
+  const [busy, setBusy] = useState(false)
+  const go = async () => {
+    setBusy(true)
+    setSay('파일을 만드는 중이에요. 파일이 커서 조금 걸려요.')
+    try {
+      await syncNow()
+      const a = document.createElement('a')
+      a.href = URL.createObjectURL(new Blob([await officeFile(await packAll(freshProgress()))], { type: 'text/html' }))
+      a.download = '영어 연습장.html'
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(a.href), 60_000)
+      setSay('받았어요. 회사 PC로 옮겨 열면 기록이 저절로 합쳐져요. 내 기록이 들어 있으니 남에게 주지 마세요.')
+    } catch {
+      setSay('파일을 만들지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.')
+    }
+    setBusy(false)
+  }
+  return (
+    <>
+      <p className="sub">인터넷이 없는 회사 PC로 가져갈 때는 회사용 파일을 받으세요. 지금까지의 기록이 파일 안에 들어 있어서 열기만 하면 돼요.</p>
+      <div className="backup">
+        <button type="button" className="btn" disabled={busy} onClick={() => void go()}>회사용으로 받기</button>
+      </div>
+      <p className="sub" role="status">{say}</p>
+    </>
+  )
+}
+
 async function takeQr(z: Uint8Array<ArrayBuffer>) {
   const data = await unpackNew(z)
   if (!data) return
@@ -80,6 +129,7 @@ export function Transfer() {
           가져오기
         </button>
       </div>
+      {!OFFLINE && <Office />}
       {tab === 'link' && <LinkSend home={HOME} sent={sentMarks} />}
       {tab === 'out' && <Export />}
       {tab === 'in' && <Import />}

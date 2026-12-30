@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Received } from './components/Transfer'
 import { lessonById } from './data/grammar'
 import { PATTERNS } from './data/patterns'
@@ -104,7 +105,8 @@ function tabScreen([page, id]: string[]) {
   return <Home />
 }
 
-export function App() {
+export function App({ news }: { news: string }) {
+  const [told, setTold] = useState(news)
   const route = useRoute()
   const saveFailed = useSaveFailed()
   const { meta } = useAccount()
@@ -164,7 +166,15 @@ export function App() {
           </>
         )}
       </header>
-      <main className="page">{tabScreen(route)}</main>
+      <main className="page">
+        {told && (
+          <p className="notice" role="status">
+            {told}{' '}
+            <button type="button" className="link" onClick={() => setTold('')}>닫기</button>
+          </p>
+        )}
+        {tabScreen(route)}
+      </main>
     </>
   )
 }
