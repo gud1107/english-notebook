@@ -246,6 +246,8 @@ b { font-weight: 700; }
 .account-form .check input { width: 1.25rem; height: 1.25rem; accent-color: var(--blue); }
 .account-form .hint { margin: 0; padding: .625rem .875rem; }
 .account-form [role='alert']:empty { display: none; }
+/* Colours of the shared panel in scope.css */
+.scope { --sc-paper: var(--paper); --sc-line: var(--edge); --sc-soft: var(--soft); --sc-on: var(--blue); --sc-empty: var(--edge); --sc-radius: 20px; box-shadow: var(--shadow); }
 .sync { margin: .5rem 0 0; }
 .sync a { color: var(--blue); text-underline-offset: 3px; }
 .page > .btn + .sub { margin-top: .625rem; }

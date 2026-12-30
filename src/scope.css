@@ -1,0 +1,40 @@
+/* '기록되는 범위' 판(scope.js가 그린다). 네 사이트가 똑같은 이 파일을 쓰고, 색과 모서리는 사이트의 스타일에서 --sc-*로 정한다 */
+.scope { background: var(--sc-paper); border: var(--sc-border, 0); border-radius: var(--sc-radius); padding: 1.25em; margin: 1em 0 1.5em; line-height: 1.55; min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
+.scope :is(h2, h3, p, ul, ol, dl, dt, dd) { margin: 0; padding: 0; border: 0; list-style: none; }
+.scope h2 { font-size: 1.375em; line-height: 1.35; font-weight: 760; letter-spacing: -.02em; text-wrap: balance; }
+.scope h3 { font-size: 1em; font-weight: 700; margin-top: 1.5em; }
+.scope-sub, .scope-keep, .scope-say p { color: var(--sc-soft); font-size: .9375em; }
+.scope .scope-sub { margin-top: .25em; }
+.scope-sub:empty { display: none; }
+.scope-kinds { margin-top: .75em; }
+.scope-kinds li { display: grid; grid-template-columns: 13em minmax(0, 1fr); column-gap: 1.25em; align-items: center; padding: .625em 0; border-top: 1px solid var(--sc-line); }
+.scope-name { display: flex; justify-content: space-between; align-items: baseline; gap: .75em; }
+.scope-name b { font-weight: 680; }
+.scope-count { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.scope-keep { grid-column: 1 / -1; }
+/* 왼쪽 여백은 이름 칸과 사이(13 + 1.25)를 작아진 글자 크기로 나눈 것 */
+.scope-axis { display: flex; justify-content: space-between; margin-left: calc(14.25em / .875); padding-bottom: .25em; font-size: .875em; color: var(--sc-soft); }
+.scope-strip { display: flex; gap: 1px; height: 1.125em; }
+.scope-strip i { flex: 1; min-width: 0; background: var(--sc-empty); border-radius: 2px; }
+.scope-strip .on { background: var(--sc-on); }
+.scope-none { color: var(--sc-soft); font-size: .875em; }
+.scope .scope-way { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 1.25em; text-align: center; }
+.scope-way li { position: relative; display: grid; justify-items: center; padding-top: 1.625em; }
+.scope-way li::before { content: ''; position: absolute; z-index: 1; top: 0; left: 50%; width: 1.125em; height: 1.125em; margin-left: -.5625em; border-radius: 50%; border: 2px solid var(--sc-soft); background: var(--sc-paper); }
+.scope-way li + li::after { content: ''; position: absolute; top: .5em; right: calc(50% + .75em); width: calc(100% - 1.5em); border-top: 2px dashed var(--sc-soft); }
+.scope-way .on::before { background: var(--sc-on); border-color: var(--sc-on); }
+.scope-way .on + .on::after { border-top: 2px solid var(--sc-on); }
+.scope-way b { font-weight: 680; }
+.scope-way span { font-size: .875em; color: var(--sc-soft); }
+.scope-say { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75em 1.25em; margin-top: .75em; }
+.scope-say p { flex: 1 1 16em; }
+.scope .scope-not { margin-top: 1.25em; padding-top: 1em; border-top: 1px solid var(--sc-line); display: grid; gap: .5em; font-size: .9375em; }
+.scope .scope-not div { display: grid; grid-template-columns: 9.5em minmax(0, 1fr); gap: 0 1em; padding: 0; border: 0; }
+.scope-not dt { font-weight: 680; }
+.scope-not dd { color: var(--sc-soft); }
+@media (max-width: 34rem) {
+  .scope-kinds li { grid-template-columns: minmax(0, 1fr); row-gap: .25em; }
+  .scope-axis { margin-left: 0; }
+  .scope .scope-not div { grid-template-columns: minmax(0, 1fr); }
+}
+@media (forced-colors: active) { .scope-strip .on, .scope-way .on::before { forced-color-adjust: none; } }

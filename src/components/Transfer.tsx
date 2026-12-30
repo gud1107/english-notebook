@@ -64,7 +64,7 @@ export function Transfer() {
   const toggle = (t: 'link' | 'out' | 'in') => setTab(tab === t ? null : t)
   return (
     <>
-      <h2>오늘 공부 내보내기, 가져오기</h2>
+      <h2 id="transfer">오늘 공부 내보내기, 가져오기</h2>
       <p className="sub">
         이 컴퓨터에서 공부한 것을 휴대폰으로 옮기려면 QR로 보내세요. 이 컴퓨터에 인터넷이 없어도 돼요. 카카오톡으로 옮기려면 링크로 보내세요. 메시지로 내보내서 다른 기기에 붙여 넣어도 이어서 공부할 수 있어요.
       </p>

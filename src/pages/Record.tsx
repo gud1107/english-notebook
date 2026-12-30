@@ -5,12 +5,13 @@ import { unitById, WORDS } from '../data/words'
 import {
   accuracy, dayKey, emptyProgress, grammarDone, learnedCount, parseProgress, setSettings, streak, vocabulary, type Progress, type Settings,
 } from '../lib/progress'
+import { Scope } from '../components/Scope'
 import { Transfer } from '../components/Transfer'
 import { Bar } from '../components/ui'
 import { OFFLINE } from '../lib/offline'
+import type { RecordKind } from '../lib/scope.js'
 import { getProgress, update, useProgress } from '../lib/store'
 import { useAccount } from '../lib/sync'
-import { SyncNote } from './Account'
 
 const WEEKS = 5
 
@@ -20,29 +21,37 @@ function calendar(now: Date): Date[] {
   return Array.from({ length: WEEKS * 7 }, (_, i) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + i))
 }
 
+/** What is kept and since when. Changes to Progress belong here too. */
+function kindsOf(p: Progress): RecordKind[] {
+  const seen = Object.values(p.words)
+  const saved = Object.values(p.stars).filter((t) => t > 0)
+  const other = [p.sentences, p.sounds, ...Object.values(p.grammar)].reduce((n, x) => n + Object.keys(x).length, 0)
+  const days = Object.keys(p.days)
+  return [
+    { name: '공부한 날', count: `${days.length}일`, times: days, keep: '날마다 몇 문제를 풀었는지' },
+    { name: '단어', count: `${seen.length}개`, times: seen.map((w) => w.last), keep: '단어마다 맞힌 횟수와 틀린 횟수, 마지막으로 푼 날, 다음 복습 날' },
+    { name: '문장·문법·발음', count: `${other}개`, keep: '문장과 발음은 맞고 틀린 횟수, 문법은 문제마다 마지막 결과' },
+    { name: '단원 테스트', count: `${p.tests.length}번`, times: p.tests.map((t) => t.at), keep: '볼 때마다 점수. 최근 100번까지 남아요' },
+    { name: '내 단어장', count: `${saved.length}개`, times: saved, keep: '저장한 단어와 문장. 빼기 전에는 계속 남아요' },
+    { name: '보상', count: `${Object.keys(p.got).length}개`, times: Object.values(p.got), keep: '받은 도전 과제와 산 꾸미기' },
+  ]
+}
+
 export function Record() {
   const p = useProgress()
   const now = new Date()
   const acc = accuracy(p)
-  const { meta } = useAccount()
+  const { meta, status } = useAccount()
   const setting = (s: Partial<Settings>) => update((x) => setSettings(x, s))
 
   return (
     <>
       <h1>내 기록</h1>
-      {meta ? (
-        <SyncNote />
-      ) : (
-        <p className="sync">
-          {OFFLINE ? (
-            '이 브라우저에 자동으로 저장돼요. 다른 기기로 옮기려면 아래의 내보내기를 쓰세요.'
-          ) : (
-            <>
-              지금은 이 기기에만 저장돼요. <a href="#/account">로그인하고 모든 기기에서 이어 하기</a>
-            </>
-          )}
-        </p>
-      )}
+      <Scope
+        kinds={kindsOf(p)} place={{ online: !OFFLINE, name: meta?.name ?? '', status: status === 'idle' && meta?.dirty ? 'saving' : status }}
+        button="btn" login={() => (location.hash = '#/account')} move={() => document.querySelector('#transfer')?.scrollIntoView()}
+        never="말한 목소리와 직접 쓴 답. 맞았는지 틀렸는지만 남아요."
+      />
       <dl className="stats">
         <div>
           <dt>익힌 단어</dt>
